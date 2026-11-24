@@ -8,7 +8,8 @@ Ohmlette/
 │   ├── history/                  DAO, Repository, ViewModel, Screen, Validator
 │   └── datasheets/
 │       ├── DatasheetScreen.kt
-│       └── BackendHealthClient.kt
+│       ├── BackendHealthClient.kt
+│       └── health/               domain, data, presentation, composition root
 ├── app/src/main/AndroidManifest.xml
 ├── app/src/debug/AndroidManifest.xml
 ├── app/src/test/java/ua/chyzhevskyi/ohmlette/EngineeringTest.kt
@@ -27,9 +28,9 @@ Ohmlette/
 
 [Engineering.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/Engineering.kt) — об'єкт без Android-залежностей: parse, convert, format, nearest та таблиці номіналів. Номінали шукаються в сусідніх декадах, повертаються три найближчі за абсолютною різницею опору.
 
-[DatasheetScreen.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt) містить і UI, і HTTP-клієнт `createCard()`. Це ще не завершена MVVM-архітектура всього застосунку. Окремий ViewModel є для історії; репозиторію API, DI-контейнера чи бібліотеки навігації немає.
+[DatasheetScreen.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt) ще містить UI та HTTP-клієнт `createCard()` для POST. Окремі ViewModel є для історії та health. У №5 для GET /health з'явилися repository interface, real/fake реалізації, use case, mapper і ручний DI; цей сценарій описаний [до/після](../lab5/ARCHITECTURE.md). Це не повна Clean Architecture всього застосунку.
 
-У №3 додано BackendHealthClient: незалежний від Android UI HTTP GET /health. JSON status=ok перевіряється на екрані; показуються стани перевірки, успіху та помилки. При зміні адреси старий статус очищається. Health і створення картки взаємно блокуються на активному екрані та використовують наявний executor. Тайм-аут мережі не включає очікування у черзі executor. Вихід з екрана не скасовує вже запущений запит.
+BackendHealthClient виконує GET /health. Після №5 його викликає RealHealthRepository; JSON перетворюється на HealthDto, а mapper — на незалежний ServerHealth. HealthPanel → HealthViewModel → HealthController → CheckHealth → HealthRepository. Worker і main delivery створюються у HealthComposition, ViewModel отримує їх ззовні. Стани Idle/Loading/Success/Error; визначені категорії помилок, явний retry останнього невдалого запиту. Зміна адреси очищує статус. Health і POST взаємно блокуються на активному екрані, але тепер мають окремі worker. Тайм-аут не включає очікування черги; вихід з екрана не скасовує HTTP. onCleared відкидає пізній результат і звільняє worker.
 
 Запит виконується через HttpURLConnection у single-thread executor. Результат передається в UI через Handler головного потоку. Тайм-аут підключення — 10 с, читання — 90 с. Запит не скасовується при закритті екрана; прапорець alive лише не дозволяє оновити закритий UI.
 

@@ -1,0 +1,106 @@
+\documentclass[14pt,a4paper]{extarticle}
+\pagestyle{empty}
+\usepackage{fontspec,polyglossia}
+\setmainlanguage{ukrainian}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}\newfontfamily\ukrainianfont{Times New Roman}}{\setmainfont{Libertinus Serif}\newfontfamily\ukrainianfont{Libertinus Serif}}
+\IfFontExistsTF{Courier New}{\setmonofont{Courier New}\newfontfamily\ukrainianfonttt{Courier New}}{\setmonofont{DejaVu Sans Mono}\newfontfamily\ukrainianfonttt{DejaVu Sans Mono}}
+\usepackage[top=20mm,bottom=20mm,left=25mm,right=15mm]{geometry}
+\usepackage{setspace,indentfirst,graphicx,float,caption,titlesec,array,tabularx}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\captionsetup{font=it,justification=centering}
+\titleformat{\section}{\normalfont\normalsize\bfseries\centering}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0.7\baselineskip}{0.3\baselineskip}
+\graphicspath{{images/}}
+\newcommand{\shot}[2]{\begin{minipage}[t]{0.47\textwidth}\centering\includegraphics[width=\linewidth,height=17cm,keepaspectratio]{#1}\caption{#2}\end{minipage}}
+\begin{document}
+\begin{titlepage}
+\begin{center}
+Міністерство освіти і науки України
+
+Національний університет «Львівська політехніка»
+
+\vspace{0.7cm}
+\includegraphics[height=7cm]{logo.png}
+
+\vspace{0.8cm}
+\textbf{Звіт до лабораторної роботи №5}
+
+з дисципліни
+
+«Програмування мобільних додатків»
+
+на тему
+
+«Оптимізація архітектури Mobile та FastAPI»
+
+Варіант А — Mobile Architecture
+\vspace{1cm}
+\end{center}
+\begin{flushright}
+Виконав:\\студент групи АП-41\\Чижевський М. М.\\[0.7cm]
+Прийняв:\\доц. каф. ІКТ, докт. ф.\\Андрущак В. С.
+\end{flushright}
+\vfill
+\begin{center}Львів 2026\end{center}
+\end{titlepage}
+
+\clearpage
+\section*{Мета роботи}
+Розділити відповідальність у готовому сценарії Ohmlette та перевірити його без реального backend.
+
+\section*{Аналіз коду}
+Я обрав перевірку доступності backend — кнопку з лабораторної №3. До змін повторив успіх на порту 8000, помилку на 8001 і повернення до робочої адреси. Початковий код зберіг у snapshot та Git.
+
+У DatasheetScreen.kt знайшов три проблеми: обробник кнопки сам створював BackendHealthClient, розбирав JSONObject і керував станом та повідомленнями про помилки. Наприклад, виклик JSONObject(BackendHealthClient().check(address)) напряму зв’язував UI з мережею. Фрагменти й план записав у docs/lab5/SPEC.md.
+
+\section*{Виконані зміни}
+Спочатку додав domain-модель, HealthRepository і дві реалізації: RealHealthRepository та FakeHealthRepository. Потім переніс перевірку адреси в CheckHealth, а стан — у ViewModel і HealthController. Екран показує Idle, Loading, Success або Error. HTTP та JSON залишилися в data-адаптерах.
+
+Залежності передаються через конструктори. HealthComposition створює ViewModel і вибирає repository. Для тесту можна передати fake, не змінюючи екран. Технічні винятки перетворюються на категорії: мережа, тайм-аут, HTTP, некоректна відповідь, введення або невідома помилка.
+
+Після рефакторингу додав кнопку «Повторити перевірку». Вона повторює невдалий запит із тією самою адресою. Зміна адреси скидає попередній стан. Розширення перевірив окремими тестами.
+
+\clearpage
+\section*{Оновлена архітектура сценарію}
+До змін: DatasheetScreen → HTTP-клієнт → JSON → повідомлення на тому самому екрані.
+
+Після змін код перевірки поділений так:
+
+\begin{quote}\small\ttfamily datasheets/health/\\
+├─ domain/ — моделі, інтерфейс, CheckHealth\\
+├─ data/ — DTO, mapper, real і fake\\
+├─ presentation/ — екран, ViewModel, стани\\
+└─ HealthComposition.kt — створення залежностей\end{quote}
+Потік: HealthPanel → HealthViewModel → HealthController → CheckHealth → HealthRepository. Real-реалізація викликає GET /health; fake повертає заданий результат без мережі.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.2}\begin{tabularx}{\textwidth}{|p{4.3cm}|X|}\hline
+Компонент & Відповідальність\\\hline
+HealthPanel & Кнопки, завантаження та повідомлення\\\hline
+ViewModel і Controller & Стан, повтор, відкидання застарілої відповіді\\\hline
+CheckHealth & Перевірка адреси й виклик інтерфейсу\\\hline
+Repository та mapper & HTTP/JSON → domain result\\\hline
+HealthComposition & Ручний DI та виконавці фонової роботи\\\hline
+\end{tabularx}\end{center}
+Повний опис до/після збережено у docs/lab5/ARCHITECTURE.md. POST-картку, backend, AI-модель і схему SQLite не змінював. Повної Clean Architecture всього застосунку тут немає.
+
+\clearpage
+\section*{Перевірка}
+Пройшли 29 JVM-тестів. Нові 18 працюють без HTTP: перевіряють mapper, помилки, введення, стани та retry. Ще 6 Android-перевірок охопили справжній JSON і ViewModel з fake через Factory. Регресійні тести SQLite також пройшли.
+
+На емуляторі перевірив успіх, помилку, повтор і відновлення з’єднання. Після цього створив картку BZX84C2V4LT1G: отримав тип «Діод» і доказ зі сторінки 3; запис з’явився в історії.
+
+\section*{Висновок}
+Я відокремив перевірку backend від екрана й додав повтор запиту. Тепер логіку можна перевірити без сервера. HTTP-запит ще не скасовується фізично; запізнілий результат відкидається. Інші сценарії поки мають стару структуру.
+
+\clearpage\section*{Успіх і контрольована помилка}
+\begin{figure}[H]\centering
+\shot{s1_lab5.png}{Backend доступний}\hfill
+\shot{s2_lab5.png}{Помилка та кнопка повтору}
+\end{figure}
+\clearpage\section*{Попередній сценарій після змін}
+\begin{figure}[H]\centering
+\shot{s3_lab5.png}{Картка зі сторінкою PDF}\hfill
+\shot{s4_lab5.png}{Картка збережена в історії}
+\end{figure}
+\end{document}

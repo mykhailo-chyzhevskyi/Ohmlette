@@ -59,7 +59,7 @@ python -m venv .venv
 
 Під час початкового аудиту Git checkout не було; згодом папку підключено до origin/main репозиторію Ohmlette. Перед наступною функцією перевірити git status, отримати актуальний базовий стан і переглядати git diff. Не запускати git init у домашній папці та не робити force-push.
 
-У №3 реалізовано кнопку перевірки backend і проведено експеримент без KB/з KB (docs/lab3/EXPERIMENT.md). Додано 5 BackendHealthClientTest: читання відповіді з нормалізацією адреси, HTTP-помилка, завеликий body, некоректна адреса та недоступний сервер. Разом із EngineeringTest — 11 JVM-тестів. Семантична перевірка JSON status=ok знаходиться у Compose-екрані й цими JVM-тестами не покрита; UI перевіряється окремо. Результати запусків і ручних перевірок — docs/lab3/VALIDATION.md.
+У №3 реалізовано кнопку перевірки backend і проведено експеримент без KB/з KB (docs/lab3/EXPERIMENT.md). Додано 5 BackendHealthClientTest: читання відповіді з нормалізацією адреси, HTTP-помилка, завеликий body, некоректна адреса та недоступний сервер. Разом із EngineeringTest тоді було 11 JVM-тестів. Перевірка status=ok тоді знаходилася в Compose; у №5 вона перенесена в mapper та покрита окремими тестами. Результати етапу №3 — docs/lab3/VALIDATION.md.
 
 ## Історія №4
 
@@ -74,3 +74,15 @@ adb shell am instrument -w ua.chyzhevskyi.ohmlette.test/ua.chyzhevskyi.ohmlette.
 UI-сценарії у HistoryUiHarness: `-e mode ui-create` (тільки свіжа тестова база), `ui-restart`, `ui-verify-delete`. Між ними виконати `adb shell am force-stop ua.chyzhevskyi.ohmlette`. Вони створюють три контрольні картки, перевіряють перезапуск/скасування/видалення/мережеву помилку та зберігають справжні скріншоти в external files `lab4-tests`. Не запускати ui-create поверх власної історії користувача: очікується порожній стан. Backend має працювати на ПК:8000, adb reverse — налаштований. Підсумки й конкретні обмеження прогону — docs/lab4/VALIDATION.md.
 
 Режим ui-continue призначений лише для продовження тесту, який устиг створити рівно першу контрольну картку; додає два наступні запити. Його не слід запускати на довільній історії. З custom Instrumentation треба читати PASS/FAIL у stream: код виходу adb сам по собі не доводить успіх тестів.
+
+## Рефакторинг №5
+
+18 нових JVM-тестів без мережі: 9 HealthDomainTest (DTO mapper, статус/fallback, валідація, нормалізація, fake, категорії exception) і 9 HealthControllerTest (стани, дві керовані черги, дублікати, застарілі результати, close, повідомлення, retry/recovery/зміна вводу). Запуск:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --tests '*.HealthDomainTest' --tests '*.HealthControllerTest' --offline
+```
+
+Ці тести не викликають HttpURLConnection. Для повного набору прибрати --tests: разом 29 JVM-тестів, з них старі 5 transport-тестів використовують loopback HTTP.
+
+Android instrumentation `-e mode health-data` перевіряє справжній JSONObject (4 випадки) та ViewModel через Factory з fake success/error (2 випадки), без HTTP. `-e mode ui-lab5-baseline` перевіряє health success/error/recovery, `-e mode ui-lab5` додатково retry, POST і список історії. Фінальний UI-прогін розрахований на два контрольні записи, залишені тестом №4; не запускати поверх довільних користувацьких даних без адаптації очікуваної кількості. Скріншоти в external files lab4-tests мають суфікс lab5. Фактичні результати — docs/lab5/VALIDATION.md.

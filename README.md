@@ -1,5 +1,11 @@
 # Ohmlette
 
+Лабораторна №5: **варіант А — Mobile Architecture**, сценарій **GET /health**. Ручний DI, domain model, API mapper, real/fake repository, Idle/Loading/Success/Error і контрольне розширення retry. [Докази й план](docs/lab5/SPEC.md), [архітектура до/після](docs/lab5/ARCHITECTURE.md). Backend залишається ThreadingHTTPServer, перехід на FastAPI не виконувався.
+
+[Звіт №5 DOCX](course/lab5/lab5_Chyzhevskyi.docx), [PDF](course/lab5/lab5_Chyzhevskyi.pdf), [LaTeX](course/lab5/main.tex), [фактичні перевірки](docs/lab5/VALIDATION.md), [питання до захисту](docs/lab5/DEFENSE.md).
+
+Тести без зовнішніх залежностей: `gradlew.bat :app:testDebugUnitTest --tests "*.HealthDomainTest" --tests "*.HealthControllerTest" --offline`. Вони використовують fake та керовані executor, без HTTP і API key. Повна регресія: `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`. Запуск і backend — нижче та у KB. Заміна repository виконується тільки через `HealthComposition.factory(...)`.
+
 Актуальний опис реалізації, API, AI та запуску: [Knowledge Base](docs/kb/README.md). Цільова архітектура й майбутні функції описані окремо; їх не слід вважати вже реалізованими.
 
 Матеріали курсу: [звіт №1](course/lab1/main.tex), [звіт №2](course/lab2/main.tex), [план робіт](course/DEVELOPMENT_PLAN.md), [чекліст функцій](course/FEATURE_CHECKLIST.md). Backend та сценарій №2 описані в [backend/README.md](backend/README.md).
