@@ -347,20 +347,23 @@ import ua.chyzhevskyi.ohmlette.datasheets.DatasheetScreen
 import ua.chyzhevskyi.ohmlette.history.HistoryScreen
 import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
 import androidx.lifecycle.ViewModelProvider
+import ua.chyzhevskyi.ohmlette.datasheets.health.HealthComposition
+import ua.chyzhevskyi.ohmlette.datasheets.health.presentation.HealthViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val history = ViewModelProvider(this)[HistoryViewModel::class.java]
+        val health = ViewModelProvider(this,HealthComposition.factory())[HealthViewModel::class.java]
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF006B58), background = Color(0xFFF7F9F5))) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette(history) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette(history,health) }
             }
         }
     }
 }
 
-@Composable private fun Ohmlette(history: HistoryViewModel) {
+@Composable private fun Ohmlette(history: HistoryViewModel, health: HealthViewModel) {
     var screen by rememberSaveable { mutableStateOf("home") }
     BackHandler(screen != "home") { screen = "home" }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -377,7 +380,7 @@ class MainActivity : ComponentActivity() {
             }
             "units" -> Units()
             "resistors" -> Resistors()
-            "datasheets" -> DatasheetScreen(history)
+            "datasheets" -> DatasheetScreen(history,health)
             "history" -> HistoryScreen(history)
         }
     }
@@ -508,6 +511,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
 import ua.chyzhevskyi.ohmlette.history.CardValidator
+import ua.chyzhevskyi.ohmlette.datasheets.health.presentation.*
 
 private val requests = Executors.newSingleThreadExecutor()
 private val main = Handler(Looper.getMainLooper())
@@ -549,7 +553,7 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     } finally { connection.disconnect() }
 }
 
-@Composable fun DatasheetScreen(history: HistoryViewModel) {
+@Composable fun DatasheetScreen(history: HistoryViewModel, health: HealthViewModel) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("backend", Context.MODE_PRIVATE) }
     var endpoint by rememberSaveable { mutableStateOf(prefs.getString("url", "http://10.0.2.2:8000")!!) }
@@ -560,37 +564,14 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     var error by remember { mutableStateOf<String?>(null) }
     var card by remember { mutableStateOf<JSONObject?>(null) }
     var cardEndpoint by remember { mutableStateOf("") }
-    var checking by remember { mutableStateOf(false) }
-    var healthMessage by remember { mutableStateOf<String?>(null) }
-    var healthFailed by remember { mutableStateOf(false) }
+    val checking = health.state is HealthUiState.Loading
     var alive by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { alive = true; onDispose { alive = false } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> file = uri; card = null }
     Text("Картка даташита", style = MaterialTheme.typography.headlineSmall)
     Text("Навчальний MVP: PDF обробляється на твоєму ПК. Без хмарного AI.")
-    OutlinedTextField(endpoint, { endpoint = it; healthMessage = null; healthFailed = false }, label = { Text("Адреса backend") }, supportingText = { Text("Емулятор: 10.0.2.2:8000. Через adb reverse: 127.0.0.1:8000.") }, enabled = !busy && !checking, modifier = Modifier.fillMaxWidth())
-    OutlinedButton(onClick = {
-        checking = true; healthMessage = null; healthFailed = false
-        val address = endpoint
-        requests.execute {
-            val outcome = runCatching {
-                val response = JSONObject(BackendHealthClient().check(address))
-                require(response.optString("status") == "ok") { "Некоректна відповідь /health" }
-                "Backend доступний · " + response.optString("ai", "status: ok")
-            }
-            main.post {
-                if(alive) {
-                    checking = false
-                    outcome.onSuccess { healthMessage = it }.onFailure {
-                        healthFailed = true
-                        healthMessage = "Backend недоступний: " + (it.message ?: "перевірте адресу та запуск сервера")
-                    }
-                }
-            }
-        }
-    }, enabled = !busy && !checking && endpoint.isNotBlank()) { Text(if(checking) "Перевіряю…" else "Перевірити backend") }
-    if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
-    healthMessage?.let { Text(it, color = if(healthFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+    OutlinedTextField(endpoint, { endpoint = it; health.endpointChanged(it) }, label = { Text("Адреса backend") }, supportingText = { Text("Емулятор: 10.0.2.2:8000. Через adb reverse: 127.0.0.1:8000.") }, enabled = !busy && !checking, modifier = Modifier.fillMaxWidth())
+    HealthPanel(endpoint,busy,health)
     OutlinedTextField(part, { part = it; card = null }, label = { Text("Точний артикул") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(link, { link = it; file = null; card = null }, label = { Text("HTTPS-посилання на PDF") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
     OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text(if(file == null) "Обрати PDF на телефоні" else "Обрано PDF · змінити") }
@@ -635,6 +616,35 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
             for(i in 0 until limitations.length()) Text(limitations.getString(i), style = MaterialTheme.typography.bodySmall)
             Text("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.", style = MaterialTheme.typography.bodySmall)
         } }
+    }
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/HealthComposition.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health
+
+import android.os.Handler
+import android.os.Looper
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import ua.chyzhevskyi.ohmlette.datasheets.health.data.RealHealthRepository
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+import ua.chyzhevskyi.ohmlette.datasheets.health.presentation.HealthViewModel
+
+/** The only real/fake selection point. No HTTP construction in health UI or ViewModel. */
+object HealthComposition {
+    fun factory(repository: HealthRepository = RealHealthRepository()): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            require(modelClass == HealthViewModel::class.java)
+            val worker=Executors.newSingleThreadExecutor()
+            val handler=Handler(Looper.getMainLooper())
+            @Suppress("UNCHECKED_CAST")
+            return HealthViewModel(CheckHealth(repository),worker,Executor {handler.post(it)}) {worker.shutdown()} as T
+        }
     }
 }
 ```
@@ -740,6 +750,109 @@ class CheckHealth(private val repository: HealthRepository) {
         return try { repository.check(normalized) }
         catch(_: Exception) { HealthResult.Failure(HealthFailure.Unexpected) }
     }
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/presentation/HealthController.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health.presentation
+
+import java.util.concurrent.Executor
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+
+sealed interface HealthUiState {
+    data object Idle : HealthUiState
+    data class Loading(val endpoint: String) : HealthUiState
+    data class Success(val endpoint: String, val health: ServerHealth) : HealthUiState
+    data class Error(val endpoint: String, val reason: HealthFailure) : HealthUiState
+}
+
+/** State transitions; caller and delivery executor serialize mutations on the UI thread. */
+class HealthController(
+    private val checkHealth: CheckHealth,
+    private val worker: Executor,
+    private val delivery: Executor,
+    private val changed: (HealthUiState) -> Unit = {}
+) {
+    var state: HealthUiState = HealthUiState.Idle; private set
+    private var endpoint = ""
+    private var generation = 0
+    private var active = true
+    private fun update(value: HealthUiState) { state=value; changed(value) }
+    fun endpointChanged(value: String) {
+        if(endpoint != value) { endpoint=value; generation++; update(HealthUiState.Idle) }
+    }
+    fun check(value: String) {
+        if(!active || state is HealthUiState.Loading) return
+        endpoint=value
+        val token=++generation
+        update(HealthUiState.Loading(value))
+        worker.execute {
+            val result=checkHealth(value)
+            delivery.execute {
+                if(active && token == generation) update(when(result) {
+                    is HealthResult.Success -> HealthUiState.Success(value,result.health)
+                    is HealthResult.Failure -> HealthUiState.Error(value,result.reason)
+                })
+            }
+        }
+    }
+    fun close() { active=false; generation++ }
+}
+
+fun healthErrorMessage(reason: HealthFailure): String = when(reason) {
+    HealthFailure.InvalidInput -> "Backend недоступний: вкажіть HTTP(S)-адресу без пароля та параметрів."
+    HealthFailure.Network -> "Backend недоступний: немає з’єднання. Перевірте адресу та запуск сервера."
+    HealthFailure.Timeout -> "Backend недоступний: час очікування вичерпано."
+    HealthFailure.Server -> "Backend недоступний: сервер повернув помилку HTTP."
+    HealthFailure.InvalidResponse -> "Backend недоступний: некоректна відповідь /health."
+    HealthFailure.Unexpected -> "Backend недоступний: не вдалося виконати перевірку."
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/presentation/HealthPanel.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health.presentation
+
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+
+@Composable fun HealthPanel(endpoint: String, blocked: Boolean, viewModel: HealthViewModel) {
+    LaunchedEffect(endpoint) { viewModel.endpointChanged(endpoint) }
+    val state=viewModel.state
+    val loading=state is HealthUiState.Loading
+    OutlinedButton(onClick={viewModel.check(endpoint)},enabled=!blocked && !loading && endpoint.isNotBlank()) {
+        Text(if(loading) "Перевіряю…" else "Перевірити backend")
+    }
+    when(state) {
+        HealthUiState.Idle -> Unit
+        is HealthUiState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        is HealthUiState.Success -> Text("Backend доступний · ${state.health.model}",color=MaterialTheme.colorScheme.primary)
+        is HealthUiState.Error -> Text(healthErrorMessage(state.reason),color=MaterialTheme.colorScheme.error)
+    }
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/presentation/HealthViewModel.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.*
+import java.util.concurrent.Executor
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.CheckHealth
+
+class HealthViewModel(useCase: CheckHealth, worker: Executor, delivery: Executor, private val release: () -> Unit) : ViewModel() {
+    var state by mutableStateOf<HealthUiState>(HealthUiState.Idle); private set
+    private val controller=HealthController(useCase,worker,delivery) {state=it}
+    fun endpointChanged(endpoint: String) = controller.endpointChanged(endpoint)
+    fun check(endpoint: String) = controller.check(endpoint)
+    override fun onCleared() { controller.close(); release() }
 }
 ```
 
@@ -1075,6 +1188,63 @@ class EngineeringTest {
     @Test fun canonicalE96Nominal() { assertEquals(4990.0, Engineering.nearest(4990.0, 96).first().resistance, 1e-9) }
     @Test fun rejectsInvalidResistance() { assertTrue(runCatching { Engineering.nearest(-1.0, 24) }.isFailure) }
     @Test fun rejectsOverflow() { assertTrue(runCatching { Engineering.parse("1e999") }.isFailure) }
+}
+```
+
+### app/src/test/java/ua/chyzhevskyi/ohmlette/HealthControllerTest.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.concurrent.Executor
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+import ua.chyzhevskyi.ohmlette.datasheets.health.data.*
+import ua.chyzhevskyi.ohmlette.datasheets.health.presentation.*
+
+class HealthControllerTest {
+    private class Queue : Executor {
+        val tasks=ArrayDeque<Runnable>()
+        override fun execute(command: Runnable) { tasks.add(command) }
+        fun run() { tasks.removeFirst().run() }
+    }
+    @Test fun idleLoadingSuccessWithoutNetwork() {
+        val worker=Queue();val main=Queue();val fake=FakeHealthRepository()
+        val controller=HealthController(CheckHealth(fake),worker,main)
+        assertEquals(HealthUiState.Idle,controller.state)
+        controller.check("http://localhost")
+        assertTrue(controller.state is HealthUiState.Loading);assertTrue(fake.calls.isEmpty())
+        worker.run();assertTrue(controller.state is HealthUiState.Loading)
+        main.run();assertEquals(HealthUiState.Success("http://localhost",ServerHealth("fake-model")),controller.state)
+    }
+    @Test fun failureStateHasCategoryOnly() {
+        val worker=Queue();val main=Queue()
+        val controller=HealthController(CheckHealth(FakeHealthRepository(HealthResult.Failure(HealthFailure.Timeout))),worker,main)
+        controller.check("http://localhost");worker.run();main.run()
+        assertEquals(HealthUiState.Error("http://localhost",HealthFailure.Timeout),controller.state)
+    }
+    @Test fun duplicateClicksDoNotQueueAnotherRequest() {
+        val worker=Queue();val controller=HealthController(CheckHealth(FakeHealthRepository()),worker,Queue())
+        controller.check("http://localhost");controller.check("http://localhost")
+        assertEquals(1,worker.tasks.size)
+    }
+    @Test fun changedInputDiscardsOldCompletion() {
+        val worker=Queue();val main=Queue();val controller=HealthController(CheckHealth(FakeHealthRepository()),worker,main)
+        controller.check("http://old");controller.endpointChanged("http://new");worker.run();main.run()
+        assertEquals(HealthUiState.Idle,controller.state)
+    }
+    @Test fun closedControllerCannotDeliverOldResult() {
+        val worker=Queue();val main=Queue();val controller=HealthController(CheckHealth(FakeHealthRepository()),worker,main)
+        controller.check("http://localhost");controller.close();worker.run();main.run()
+        assertTrue(controller.state is HealthUiState.Loading)
+    }
+    @Test fun everyErrorHasSafeUiMessage() {
+        for(reason in HealthFailure.entries) {
+            val text=healthErrorMessage(reason)
+            assertTrue(text.startsWith("Backend недоступний"));assertFalse(text.contains("Exception"))
+        }
+    }
 }
 ```
 

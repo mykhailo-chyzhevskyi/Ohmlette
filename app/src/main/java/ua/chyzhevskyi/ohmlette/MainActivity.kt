@@ -17,20 +17,23 @@ import ua.chyzhevskyi.ohmlette.datasheets.DatasheetScreen
 import ua.chyzhevskyi.ohmlette.history.HistoryScreen
 import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
 import androidx.lifecycle.ViewModelProvider
+import ua.chyzhevskyi.ohmlette.datasheets.health.HealthComposition
+import ua.chyzhevskyi.ohmlette.datasheets.health.presentation.HealthViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val history = ViewModelProvider(this)[HistoryViewModel::class.java]
+        val health = ViewModelProvider(this,HealthComposition.factory())[HealthViewModel::class.java]
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF006B58), background = Color(0xFFF7F9F5))) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette(history) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette(history,health) }
             }
         }
     }
 }
 
-@Composable private fun Ohmlette(history: HistoryViewModel) {
+@Composable private fun Ohmlette(history: HistoryViewModel, health: HealthViewModel) {
     var screen by rememberSaveable { mutableStateOf("home") }
     BackHandler(screen != "home") { screen = "home" }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -47,7 +50,7 @@ class MainActivity : ComponentActivity() {
             }
             "units" -> Units()
             "resistors" -> Resistors()
-            "datasheets" -> DatasheetScreen(history)
+            "datasheets" -> DatasheetScreen(history,health)
             "history" -> HistoryScreen(history)
         }
     }
