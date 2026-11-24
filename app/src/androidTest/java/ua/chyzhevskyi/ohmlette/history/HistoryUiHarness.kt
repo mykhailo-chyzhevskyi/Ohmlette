@@ -33,9 +33,16 @@ class HistoryUiHarness(private val test: Instrumentation) {
         await(text)
         find(text)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
         SystemClock.sleep(250)
-        var node = find(text)
-        while(node != null && !node.isClickable) node = node.parent
-        check(node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) { "Cannot click $text" }
+        var clicked=false
+        repeat(3) {
+            if(!clicked) {
+                var node=find(text)
+                while(node != null && !node.isClickable) node=node.parent
+                clicked=node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                if(!clicked) {SystemClock.sleep(500);await(text)}
+            }
+        }
+        check(clicked) { "Cannot click $text" }
         SystemClock.sleep(400)
     }
     private fun setField(index: Int, value: String) {
@@ -69,6 +76,11 @@ class HistoryUiHarness(private val test: Instrumentation) {
         find("Wait")?.let { tap("Wait") }
         await("Ohmlette")
         if(mode == "ui-dump") return nodes().joinToString("\n") { "${it.className}: ${it.text}" }
+        if(mode == "ui-lab5-history") {
+            tap("04 / Історія");await("Записів: 3 · новіші зверху");snap("s4_lab5")
+            tap("BZX84C2V4LT1G");await("Статус запиту: готово · AI-дані: неперевірено")
+            return "PASS lab5 regression: three SQLite records and new card details after process restart"
+        }
         if(mode == "ui-lab5-baseline" || mode == "ui-lab5") {
             tap("03 / Даташити"); setField(0, "http://127.0.0.1:8000")
             tap("Перевірити backend"); await("Backend доступний · multinomial-naive-bayes-v1")
@@ -86,7 +98,7 @@ class HistoryUiHarness(private val test: Instrumentation) {
                 await("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.",90000)
                 snap("s3_lab5"); home(); tap("04 / Історія"); await("Записів: 3 · новіші зверху"); snap("s4_lab5")
             }
-            return "PASS $mode: health success/error, reset and recovery" + if(mode == "ui-lab5") "; retry, POST card and SQLite regression" else " (production unchanged)"
+            return "PASS $mode: health success/error, reset and recovery" + if(mode == "ui-lab5") "; retry, POST card and SQLite regression" else " (baseline behavior checks)"
         }
         if(mode == "ui-create" || mode == "ui-continue") {
             if(mode == "ui-create") {

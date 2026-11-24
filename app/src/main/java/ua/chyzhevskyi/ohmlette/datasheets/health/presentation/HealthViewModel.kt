@@ -10,5 +10,6 @@ class HealthViewModel(useCase: CheckHealth, worker: Executor, delivery: Executor
     private val controller=HealthController(useCase,worker,delivery) {state=it}
     fun endpointChanged(endpoint: String) = controller.endpointChanged(endpoint)
     fun check(endpoint: String) = controller.check(endpoint)
+    fun retry() = controller.retry()
     override fun onCleared() { controller.close(); release() }
 }

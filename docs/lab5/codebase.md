@@ -35,6 +35,49 @@ dependencies {
 }
 ```
 
+### app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HealthAndroidChecks.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.history
+
+import android.app.Instrumentation
+import android.os.SystemClock
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import ua.chyzhevskyi.ohmlette.datasheets.health.HealthComposition
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+import ua.chyzhevskyi.ohmlette.datasheets.health.data.*
+import ua.chyzhevskyi.ohmlette.datasheets.health.presentation.*
+
+class HealthAndroidChecks(private val test: Instrumentation) {
+    fun run(): String {
+        var passed=0
+        fun checkCase(block: () -> Unit) {block();passed++}
+        checkCase { check(RealHealthRepository(fetch={"""{"status":"ok","ai":"test"}"""}).check("unused") == HealthResult.Success(ServerHealth("test"))) }
+        checkCase { check(RealHealthRepository(fetch={"broken"}).check("unused") == HealthResult.Failure(HealthFailure.InvalidResponse)) }
+        checkCase { check(RealHealthRepository(fetch={"""{"status":"down"}"""}).check("unused") == HealthResult.Failure(HealthFailure.InvalidResponse)) }
+        checkCase { check(RealHealthRepository(fetch={"""{"status":"ok","ai":123}"""}).check("unused") == HealthResult.Failure(HealthFailure.InvalidResponse)) }
+        for(result in listOf(HealthResult.Success(ServerHealth("fake")),HealthResult.Failure(HealthFailure.Network))) checkCase {
+            val fake=FakeHealthRepository(result); val store=ViewModelStore()
+            lateinit var vm: HealthViewModel
+            try {
+                test.runOnMainSync {
+                    vm=ViewModelProvider(store,HealthComposition.factory(fake))[HealthViewModel::class.java]
+                    vm.check("http://not-a-real-host.invalid")
+                    check(vm.state is HealthUiState.Loading)
+                }
+                var state: HealthUiState=HealthUiState.Idle
+                val end=SystemClock.uptimeMillis()+15000
+                do { SystemClock.sleep(100);test.runOnMainSync {state=vm.state} } while(state is HealthUiState.Loading && SystemClock.uptimeMillis()<end)
+                check(if(result is HealthResult.Success) state is HealthUiState.Success else state is HealthUiState.Error)
+                check(fake.calls.size==1)
+            } finally {test.runOnMainSync {store.clear()}}
+        }
+        return "PASS $passed health Android checks: real JSON mapper and injected fake ViewModel success/error; no HTTP"
+    }
+}
+```
+
 ### app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryInstrumentation.kt
 
 ```kotlin
@@ -51,6 +94,11 @@ class HistoryInstrumentation : Instrumentation() {
     private var mode = "database"
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); mode = arguments?.getString("mode") ?: "database"; start() }
     override fun onStart() {
+        if(mode == "health-data") {
+            try { finish(Activity.RESULT_OK,Bundle().apply {putString("stream","\n${HealthAndroidChecks(this@HistoryInstrumentation).run()}\n")}) }
+            catch(error: Throwable) {finish(Activity.RESULT_CANCELED,Bundle().apply {putString("stream","\nFAIL ${error.stackTraceToString()}")})}
+            return
+        }
         if(mode.startsWith("ui")) {
             try {
                 val result = HistoryUiHarness(this).run(mode)
@@ -164,9 +212,16 @@ class HistoryUiHarness(private val test: Instrumentation) {
         await(text)
         find(text)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
         SystemClock.sleep(250)
-        var node = find(text)
-        while(node != null && !node.isClickable) node = node.parent
-        check(node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) { "Cannot click $text" }
+        var clicked=false
+        repeat(3) {
+            if(!clicked) {
+                var node=find(text)
+                while(node != null && !node.isClickable) node=node.parent
+                clicked=node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                if(!clicked) {SystemClock.sleep(500);await(text)}
+            }
+        }
+        check(clicked) { "Cannot click $text" }
         SystemClock.sleep(400)
     }
     private fun setField(index: Int, value: String) {
@@ -200,6 +255,11 @@ class HistoryUiHarness(private val test: Instrumentation) {
         find("Wait")?.let { tap("Wait") }
         await("Ohmlette")
         if(mode == "ui-dump") return nodes().joinToString("\n") { "${it.className}: ${it.text}" }
+        if(mode == "ui-lab5-history") {
+            tap("04 / Історія");await("Записів: 3 · новіші зверху");snap("s4_lab5")
+            tap("BZX84C2V4LT1G");await("Статус запиту: готово · AI-дані: неперевірено")
+            return "PASS lab5 regression: three SQLite records and new card details after process restart"
+        }
         if(mode == "ui-lab5-baseline" || mode == "ui-lab5") {
             tap("03 / Даташити"); setField(0, "http://127.0.0.1:8000")
             tap("Перевірити backend"); await("Backend доступний · multinomial-naive-bayes-v1")
@@ -217,7 +277,7 @@ class HistoryUiHarness(private val test: Instrumentation) {
                 await("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.",90000)
                 snap("s3_lab5"); home(); tap("04 / Історія"); await("Записів: 3 · новіші зверху"); snap("s4_lab5")
             }
-            return "PASS $mode: health success/error, reset and recovery" + if(mode == "ui-lab5") "; retry, POST card and SQLite regression" else " (production unchanged)"
+            return "PASS $mode: health success/error, reset and recovery" + if(mode == "ui-lab5") "; retry, POST card and SQLite regression" else " (baseline behavior checks)"
         }
         if(mode == "ui-create" || mode == "ui-continue") {
             if(mode == "ui-create") {
@@ -798,6 +858,10 @@ class HealthController(
             }
         }
     }
+    fun retry() {
+        val failed=state as? HealthUiState.Error ?: return
+        check(failed.endpoint)
+    }
     fun close() { active=false; generation++ }
 }
 
@@ -832,7 +896,10 @@ import androidx.compose.ui.Modifier
         HealthUiState.Idle -> Unit
         is HealthUiState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         is HealthUiState.Success -> Text("Backend доступний · ${state.health.model}",color=MaterialTheme.colorScheme.primary)
-        is HealthUiState.Error -> Text(healthErrorMessage(state.reason),color=MaterialTheme.colorScheme.error)
+        is HealthUiState.Error -> {
+            Text(healthErrorMessage(state.reason),color=MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick={viewModel.retry()},enabled=!blocked) { Text("Повторити перевірку") }
+        }
     }
 }
 ```
@@ -852,6 +919,7 @@ class HealthViewModel(useCase: CheckHealth, worker: Executor, delivery: Executor
     private val controller=HealthController(useCase,worker,delivery) {state=it}
     fun endpointChanged(endpoint: String) = controller.endpointChanged(endpoint)
     fun check(endpoint: String) = controller.check(endpoint)
+    fun retry() = controller.retry()
     override fun onCleared() { controller.close(); release() }
 }
 ```
@@ -1244,6 +1312,30 @@ class HealthControllerTest {
             val text=healthErrorMessage(reason)
             assertTrue(text.startsWith("Backend недоступний"));assertFalse(text.contains("Exception"))
         }
+    }
+    @Test fun retryPreservesFailedInputAndCanRecover() {
+        val worker=Queue();val main=Queue();val fake=FakeHealthRepository(HealthResult.Failure(HealthFailure.Network))
+        val controller=HealthController(CheckHealth(fake),worker,main)
+        controller.check("  http://localhost:8000/  ");worker.run();main.run()
+        fake.result=HealthResult.Success(ServerHealth("recovered"))
+        controller.retry();assertTrue(controller.state is HealthUiState.Loading)
+        controller.retry();assertEquals(1,worker.tasks.size)
+        worker.run();main.run()
+        assertEquals(listOf("http://localhost:8000","http://localhost:8000"),fake.calls)
+        assertEquals(HealthUiState.Success("  http://localhost:8000/  ",ServerHealth("recovered")),controller.state)
+    }
+    @Test fun retryIsOnlyForErrors() {
+        val worker=Queue();val main=Queue();val controller=HealthController(CheckHealth(FakeHealthRepository()),worker,main)
+        controller.retry();assertTrue(worker.tasks.isEmpty())
+        controller.check("http://localhost");worker.run();main.run();controller.retry()
+        assertTrue(worker.tasks.isEmpty())
+    }
+    @Test fun changedInputClearsRetrySnapshot() {
+        val worker=Queue();val main=Queue();val fake=FakeHealthRepository(HealthResult.Failure(HealthFailure.Network))
+        val controller=HealthController(CheckHealth(fake),worker,main)
+        controller.check("http://old");worker.run();main.run()
+        controller.endpointChanged("http://new");controller.retry()
+        assertEquals(HealthUiState.Idle,controller.state);assertEquals(1,fake.calls.size)
     }
 }
 ```

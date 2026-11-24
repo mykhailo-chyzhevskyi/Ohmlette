@@ -40,6 +40,10 @@ class HealthController(
             }
         }
     }
+    fun retry() {
+        val failed=state as? HealthUiState.Error ?: return
+        check(failed.endpoint)
+    }
     fun close() { active=false; generation++ }
 }
 

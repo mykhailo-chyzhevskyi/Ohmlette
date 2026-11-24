@@ -16,6 +16,9 @@ import androidx.compose.ui.Modifier
         HealthUiState.Idle -> Unit
         is HealthUiState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         is HealthUiState.Success -> Text("Backend доступний · ${state.health.model}",color=MaterialTheme.colorScheme.primary)
-        is HealthUiState.Error -> Text(healthErrorMessage(state.reason),color=MaterialTheme.colorScheme.error)
+        is HealthUiState.Error -> {
+            Text(healthErrorMessage(state.reason),color=MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick={viewModel.retry()},enabled=!blocked) { Text("Повторити перевірку") }
+        }
     }
 }

@@ -49,4 +49,28 @@ class HealthControllerTest {
             assertTrue(text.startsWith("Backend недоступний"));assertFalse(text.contains("Exception"))
         }
     }
+    @Test fun retryPreservesFailedInputAndCanRecover() {
+        val worker=Queue();val main=Queue();val fake=FakeHealthRepository(HealthResult.Failure(HealthFailure.Network))
+        val controller=HealthController(CheckHealth(fake),worker,main)
+        controller.check("  http://localhost:8000/  ");worker.run();main.run()
+        fake.result=HealthResult.Success(ServerHealth("recovered"))
+        controller.retry();assertTrue(controller.state is HealthUiState.Loading)
+        controller.retry();assertEquals(1,worker.tasks.size)
+        worker.run();main.run()
+        assertEquals(listOf("http://localhost:8000","http://localhost:8000"),fake.calls)
+        assertEquals(HealthUiState.Success("  http://localhost:8000/  ",ServerHealth("recovered")),controller.state)
+    }
+    @Test fun retryIsOnlyForErrors() {
+        val worker=Queue();val main=Queue();val controller=HealthController(CheckHealth(FakeHealthRepository()),worker,main)
+        controller.retry();assertTrue(worker.tasks.isEmpty())
+        controller.check("http://localhost");worker.run();main.run();controller.retry()
+        assertTrue(worker.tasks.isEmpty())
+    }
+    @Test fun changedInputClearsRetrySnapshot() {
+        val worker=Queue();val main=Queue();val fake=FakeHealthRepository(HealthResult.Failure(HealthFailure.Network))
+        val controller=HealthController(CheckHealth(fake),worker,main)
+        controller.check("http://old");worker.run();main.run()
+        controller.endpointChanged("http://new");controller.retry()
+        assertEquals(HealthUiState.Idle,controller.state);assertEquals(1,fake.calls.size)
+    }
 }
