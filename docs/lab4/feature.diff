@@ -13,33 +13,20 @@ diff --git a/README.md b/README.md
 index cc5be9e..41d00fc 100644
 --- a/README.md
 +++ b/README.md
-@@ -20,10 +20,12 @@
- - `MainActivity.kt` — головний екран і два інструменти Compose. Стан введення зберігається при повороті екрана.
- - `EngineeringTest.kt` — перевірки префіксів, меж декад, номіналів і некоректного введення.
- 
+@@ -23 +23,3 @@
 -Арифметичний парсер, резисторні мережі, допуски, RC-фільтри й постійна історія ще не реалізовані. Список майбутніх модулів — у FEATURE_CHECKLIST.md у батьківській папці. Версія для ПК запланована пізніше.
 +У №4 додано автоматичну локальну історію карток даташитів: SQLite, новіші результати зверху, деталі без backend, видалення з підтвердженням. Повторний успішний запит додає окремий запис. AI-дані залишаються неперевіреними; PDF на телефон не зберігається. [Специфікація](docs/lab4/SPEC.md), [рішення](docs/kb/DECISIONS.md), [обмеження](docs/kb/KNOWN_LIMITATIONS.md).
 +
 +Арифметичний парсер, резисторні мережі, допуски й RC-фільтри ще не реалізовані. Список майбутніх модулів — [course/FEATURE_CHECKLIST.md](course/FEATURE_CHECKLIST.md). Версія для ПК запланована пізніше.
- 
- ## Перевірка першої версії
- 
+@@ -27 +29 @@
 -Debug APK успішно зібрано. Шість JVM-тестів розрахунків пройдено. Запуск і вигляд на емуляторі/смартфоні ще не перевірені.
 +Перший етап мав шість JVM-тестів; після №3 їх 11. Сценарій даташита й health перевірялися на емуляторі в №2–3. Нові результати перевірок №4 зберігаються окремо в docs/lab4/. Запуск на фізичному Pixel 8 не слід вважати перевіреним за результатом емулятора.
- 
- На Windows JVM-тести можуть не знаходити класи, якщо шлях проєкту або кешу містить кирилицю. Для такого випадку можна задати `GRADLE_USER_HOME` і `OHMLETTE_BUILD_DIR` як абсолютні шляхи без кирилиці та запускати тести з `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`. `OHMLETTE_BUILD_DIR` змінює каталог результатів модуля app, а не вихідний код.
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
 index b6342f4..56d4a60 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
-@@ -13,6 +13,7 @@ android {
-         targetSdk = 37
-         versionCode = 1
-         versionName = "0.1.0"
+@@ -15,0 +16 @@ android {
 +        testInstrumentationRunner = "ua.chyzhevskyi.ohmlette.history.HistoryInstrumentation"
-     }
-     buildFeatures { compose = true }
-     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 diff --git a/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryInstrumentation.kt b/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryInstrumentation.kt
 new file mode 100644
 index 0000000..32e9a3a
@@ -259,104 +246,49 @@ diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt b/app/src
 index 38061e5..424e8cf 100644
 --- a/app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt
 +++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt
-@@ -14,19 +14,23 @@ import androidx.compose.ui.Modifier
- import androidx.compose.ui.graphics.Color
- import androidx.compose.ui.unit.dp
- import ua.chyzhevskyi.ohmlette.datasheets.DatasheetScreen
+@@ -16,0 +17,3 @@ import ua.chyzhevskyi.ohmlette.datasheets.DatasheetScreen
 +import ua.chyzhevskyi.ohmlette.history.HistoryScreen
 +import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
 +import androidx.lifecycle.ViewModelProvider
- 
- class MainActivity : ComponentActivity() {
-     override fun onCreate(savedInstanceState: Bundle?) {
-         super.onCreate(savedInstanceState)
+@@ -20,0 +24 @@ class MainActivity : ComponentActivity() {
 +        val history = ViewModelProvider(this)[HistoryViewModel::class.java]
-         setContent {
-             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF006B58), background = Color(0xFFF7F9F5))) {
+@@ -23 +27 @@ class MainActivity : ComponentActivity() {
 -                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette() }
 +                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette(history) }
-             }
-         }
-     }
- }
- 
+@@ -29 +33 @@ class MainActivity : ComponentActivity() {
 -@Composable private fun Ohmlette() {
 +@Composable private fun Ohmlette(history: HistoryViewModel) {
-     var screen by rememberSaveable { mutableStateOf("home") }
-     BackHandler(screen != "home") { screen = "home" }
-     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-@@ -38,11 +42,13 @@ class MainActivity : ComponentActivity() {
-                 Tool("01 / Одиниці", "Перерахунок інженерних префіксів", { screen = "units" })
-                 Tool("02 / Номінали", "Найближчі резистори E12 · E24 · E96", { screen = "resistors" })
-                 Tool("03 / Даташити", "PDF → AI-класифікація → чернетка картки", { screen = "datasheets" })
+@@ -40,0 +45 @@ class MainActivity : ComponentActivity() {
 +                Tool("04 / Історія", "Попередні запити та результати офлайн", { screen = "history" })
-                 Text("Далі: резисторні мережі, допуски та RC-фільтри.", style = MaterialTheme.typography.bodyMedium)
-             }
-             "units" -> Units()
-             "resistors" -> Resistors()
+@@ -45 +50,2 @@ class MainActivity : ComponentActivity() {
 -            "datasheets" -> DatasheetScreen()
 +            "datasheets" -> DatasheetScreen(history)
 +            "history" -> HistoryScreen(history)
-         }
-     }
- }
 diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
 index 5a7f905..9b3afe3 100644
 --- a/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
 +++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
-@@ -19,6 +19,8 @@ import org.json.JSONObject
- import java.net.HttpURLConnection
- import java.net.URL
- import java.util.concurrent.Executors
+@@ -21,0 +22,2 @@ import java.util.concurrent.Executors
 +import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
 +import ua.chyzhevskyi.ohmlette.history.CardValidator
- 
- private val requests = Executors.newSingleThreadExecutor()
- private val main = Handler(Looper.getMainLooper())
-@@ -55,11 +57,12 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
-         val body = (if(code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() } ?: error("Порожня відповідь")
-         val result = JSONObject(body)
-         require(code in 200..299) { result.optString("error", "Помилка HTTP $code") }
+@@ -57,0 +60 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
 +        CardValidator.validate(result, part)
-         return result
-     } finally { connection.disconnect() }
- }
- 
+@@ -62 +65 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
 -@Composable fun DatasheetScreen() {
 +@Composable fun DatasheetScreen(history: HistoryViewModel) {
-     val context = LocalContext.current
-     val prefs = remember { context.getSharedPreferences("backend", Context.MODE_PRIVATE) }
-     var endpoint by rememberSaveable { mutableStateOf(prefs.getString("url", "http://10.0.2.2:8000")!!) }
-@@ -70,7 +73,6 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
-     var error by remember { mutableStateOf<String?>(null) }
-     var card by remember { mutableStateOf<JSONObject?>(null) }
-     var cardEndpoint by remember { mutableStateOf("") }
+@@ -73 +75,0 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
 -    var saved by remember { mutableStateOf(false) }
-     var checking by remember { mutableStateOf(false) }
-     var healthMessage by remember { mutableStateOf<String?>(null) }
-     var healthFailed by remember { mutableStateOf(false) }
-@@ -107,11 +109,15 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
-     OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text(if(file == null) "Обрати PDF на телефоні" else "Обрано PDF · змінити") }
-     if(file != null) TextButton(onClick = { file = null }, enabled = !busy) { Text("Використати посилання замість файла") }
-     Button(onClick = {
+@@ -110 +112 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
 -        busy = true; error = null; card = null; saved = false
 +        busy = true; error = null; card = null
-         val address = endpoint; val number = part; val source = link; val chosen = file
-         prefs.edit().putString("url", address).apply()
-         requests.execute {
+@@ -114 +116,5 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
 -            val outcome = runCatching { createCard(address, number, source, chosen, context.applicationContext) }
 +            val outcome = runCatching {
 +                createCard(address, number, source, chosen, context.applicationContext).also { result ->
 +                    history.recordSuccess(number, chosen != null, source, result)
 +                }
 +            }
-             main.post {
-                 if(alive) {
-                     busy = false
-@@ -140,12 +146,7 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
-             }
-             val limitations = result.getJSONArray("limitations")
-             for(i in 0 until limitations.length()) Text(limitations.getString(i), style = MaterialTheme.typography.bodySmall)
+@@ -143,6 +149 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
 -            OutlinedButton(onClick = {
 -                runCatching {
 -                    val dir = java.io.File(context.filesDir, "cards").apply { mkdirs() }
@@ -364,9 +296,6 @@ index 5a7f905..9b3afe3 100644
 -                }.onSuccess { saved = true }.onFailure { error = "Не вдалося зберегти картку" }
 -            }) { Text(if(saved) "Картку збережено на телефоні" else "Зберегти картку") }
 +            Text("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.", style = MaterialTheme.typography.bodySmall)
-         } }
-     }
- }
 diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/history/CardValidator.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/CardValidator.kt
 new file mode 100644
 index 0000000..97ab2b0
@@ -645,30 +574,15 @@ diff --git a/docs/kb/ARCHITECTURE.md b/docs/kb/ARCHITECTURE.md
 index 0f41bad..64048e5 100644
 --- a/docs/kb/ARCHITECTURE.md
 +++ b/docs/kb/ARCHITECTURE.md
-@@ -5,6 +5,7 @@ Ohmlette/
- ├── app/src/main/java/ua/chyzhevskyi/ohmlette/
- │   ├── MainActivity.kt
- │   ├── Engineering.kt
+@@ -7,0 +8 @@ Ohmlette/
 +│   ├── history/                  DAO, Repository, ViewModel, Screen, Validator
- │   └── datasheets/
- │       ├── DatasheetScreen.kt
- │       └── BackendHealthClient.kt
-@@ -22,17 +23,25 @@ Ohmlette/
- 
- ## Android
- 
+@@ -25 +26 @@ Ohmlette/
 -[MainActivity.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt) запускає Compose. `Ohmlette()` перемикає екрани рядком home/units/resistors/datasheets. Екрани одиниць і номіналів та спільні компоненти залишаються в цьому ж файлі.
 +[MainActivity.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt) запускає Compose й отримує HistoryViewModel через ViewModelProvider. `Ohmlette(history)` перемикає екрани рядком home/units/resistors/datasheets/history. Екрани одиниць і номіналів та спільні компоненти залишаються в цьому ж файлі.
- 
- [Engineering.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/Engineering.kt) — об'єкт без Android-залежностей: parse, convert, format, nearest та таблиці номіналів. Номінали шукаються в сусідніх декадах, повертаються три найближчі за абсолютною різницею опору.
- 
+@@ -29 +30 @@ Ohmlette/
 -[DatasheetScreen.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt) зараз містить і UI, і HTTP-клієнт `createCard()`. Це ще не завершена MVVM-архітектура. Окремого ViewModel, репозиторію API, DI-контейнера чи бібліотеки навігації немає.
 +[DatasheetScreen.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt) містить і UI, і HTTP-клієнт `createCard()`. Це ще не завершена MVVM-архітектура всього застосунку. Окремий ViewModel є для історії; репозиторію API, DI-контейнера чи бібліотеки навігації немає.
- 
- У №3 додано BackendHealthClient: незалежний від Android UI HTTP GET /health. JSON status=ok перевіряється на екрані; показуються стани перевірки, успіху та помилки. При зміні адреси старий статус очищається. Health і створення картки взаємно блокуються на активному екрані та використовують наявний executor. Тайм-аут мережі не включає очікування у черзі executor. Вихід з екрана не скасовує вже запущений запит.
- 
- Запит виконується через HttpURLConnection у single-thread executor. Результат передається в UI через Handler головного потоку. Тайм-аут підключення — 10 с, читання — 90 с. Запит не скасовується при закритті екрана; прапорець alive лише не дозволяє оновити закритий UI.
- 
+@@ -35 +36,9 @@ Ohmlette/
 -Адреса, артикул і URL використовують rememberSaveable. Файл, busy, error та card — remember, тому не мають гарантованого відновлення при пересозданні екрана. Адреса додатково записується в SharedPreferences при відправленні. Збереження картки записує JSON у `filesDir/cards/`; екрана перегляду цих файлів немає.
 +Адреса, артикул і URL використовують rememberSaveable. Файл, busy, error та card — remember, тому не мають гарантованого відновлення при пересозданні екрана. Адреса додатково записується в SharedPreferences при відправленні. У №4 ручне збереження JSON замінено автоматичним додаванням до SQLite після валідації відповіді. Старі файли `filesDir/cards/` не імпортуються.
 +
@@ -679,9 +593,6 @@ index 0f41bad..64048e5 100644
 +Для читання й видалення: `HistoryScreen → HistoryViewModel → worker → HistoryRepository → HistoryDao`; Handler повертає стан до UI. База `databases/ohmlette-history.db` приватна для застосунку. Таблиця history має UUID, час, артикул, очищений опис джерела, стислий і повний результат, статус ready; sequence вирішує порядок за однакового часу. Кожен повторний успішний запит додає новий рядок.
 +
 +Список і деталі не потребують backend. Позначка «готово» описує завершений запит; AI залишається неперевіреним. Видалення одного рядка потребує підтвердження. PDF-байти, URI файла та технічні помилки не входять до історії. Schema version=1, зміни потребують явної міграції.
- 
- HTTP дозволено в debug manifest. Release-версія не має цього винятку для незашифрованого HTTP. INTERNET permission є в основному manifest.
- 
 diff --git a/docs/kb/DECISIONS.md b/docs/kb/DECISIONS.md
 new file mode 100644
 index 0000000..c3dd0cf
@@ -716,46 +627,23 @@ diff --git a/docs/kb/PROJECT.md b/docs/kb/PROJECT.md
 index 17c3a50..d44f60f 100644
 --- a/docs/kb/PROJECT.md
 +++ b/docs/kb/PROJECT.md
-@@ -11,7 +11,7 @@ Ohmlette — Android-інструменти електронного інжен
- | Даташити | URL або локальний PDF + артикул → HTTP → Python backend → тип компонента та текстові докази |
- | Стан запиту | Завантаження, картка або повідомлення про помилку |
- | Перевірка backend | Кнопка GET /health, повідомлення доступності/помилки, скидання статусу при зміні адреси |
+@@ -14 +14 @@ Ohmlette — Android-інструменти електронного інжен
 -| Збереження | JSON поточної картки у внутрішні файли Android; адреса backend у SharedPreferences |
 +| Збереження | Автоматична SQLite-історія валідних результатів, власні деталі, дата, окремі повтори, підтвердження видалення; адреса backend у SharedPreferences |
- 
- Перерахунок одиниць не є парсером арифметичних виразів. Відхилення стандартного номіналу не є допуском фізичного резистора.
- 
-@@ -27,7 +27,7 @@ Ohmlette — Android-інструменти електронного інжен
- - Арифметичний калькулятор, резисторні мережі, автопідбір до шести резисторів, допуски, RC-фільтри та решта функціонального чекліста.
- - Локальна LLM на телефоні, менеджер завантажуваних моделей, OCR і чат до PDF.
- - Структуровані параметри min/typ/max та їх умови: `parameters` у відповіді зараз порожній.
+@@ -30 +30 @@ Ohmlette — Android-інструменти електронного інжен
 -- Бібліотека збережених карток, повноцінна історія та офлайн-копія PDF на телефоні.
 +- Пошук/пагінація історії, черга незавершених запитів та офлайн-копія PDF на телефоні.
- 
- ## Рішення, які слід зберігати
- 
 diff --git a/docs/kb/README.md b/docs/kb/README.md
 index e1820e1..157e31b 100644
 --- a/docs/kb/README.md
 +++ b/docs/kb/README.md
-@@ -1,6 +1,6 @@
- # Knowledge Base Ohmlette
- 
+@@ -3 +3 @@
 -Початкова база знань для лабораторної №3. Перевірено за кодом 17.11.2026. Вона описує поточний MVP; після змін коду відповідні розділи потрібно оновлювати.
 +База знань Ohmlette. Оновлено за кодом 24.11.2026: лабораторна №4 додає локальну історію даташитів. Після змін коду відповідні розділи потрібно оновлювати.
- 
- Порядок читання:
- 
-@@ -9,6 +9,9 @@
- 3. [API.md](API.md) — HTTP-контракт.
- 4. [AI.md](AI.md) — реальний AI-компонент.
- 5. [TESTING.md](TESTING.md) — запуск і перевірки.
+@@ -11,0 +12,3 @@
 +6. [REQUIREMENTS.md](REQUIREMENTS.md) — актуальні вимоги.
 +7. [DECISIONS.md](DECISIONS.md) — рішення щодо зберігання.
 +8. [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) — межі реалізації.
- 
- Джерело істини щодо поведінки — код, щодо вимог — завдання й погоджені рішення користувача. При розбіжності KB з кодом її потрібно зафіксувати, а не дописувати вигадану реалізацію.
- 
 diff --git a/docs/kb/REQUIREMENTS.md b/docs/kb/REQUIREMENTS.md
 new file mode 100644
 index 0000000..3d4e862
@@ -772,13 +660,10 @@ index 0000000..3d4e862
 +
 +Контракт backend та модель №2 не змінюються. Повна специфікація й критерії приймання: [SPEC](../lab4/SPEC.md).
 diff --git a/docs/kb/TESTING.md b/docs/kb/TESTING.md
-index 6752c16..15b4f2c 100644
+index 6752c16..fbe746e 100644
 --- a/docs/kb/TESTING.md
 +++ b/docs/kb/TESTING.md
-@@ -60,3 +60,15 @@ python -m venv .venv
- Під час початкового аудиту Git checkout не було; згодом папку підключено до origin/main репозиторію Ohmlette. Перед наступною функцією перевірити git status, отримати актуальний базовий стан і переглядати git diff. Не запускати git init у домашній папці та не робити force-push.
- 
- У №3 реалізовано кнопку перевірки backend і проведено експеримент без KB/з KB (docs/lab3/EXPERIMENT.md). Додано 5 BackendHealthClientTest: читання відповіді з нормалізацією адреси, HTTP-помилка, завеликий body, некоректна адреса та недоступний сервер. Разом із EngineeringTest — 11 JVM-тестів. Семантична перевірка JSON status=ok знаходиться у Compose-екрані й цими JVM-тестами не покрита; UI перевіряється окремо. Результати запусків і ручних перевірок — docs/lab3/VALIDATION.md.
+@@ -62,0 +63,14 @@ python -m venv .venv
 +
 +## Історія №4
 +
@@ -791,3 +676,5 @@ index 6752c16..15b4f2c 100644
 +10 тестів використовують окрему SQLite-базу з випадковим іменем: порожній стан, різні входи/власні результати, повтори, очищення URL, перевідкриття, неповний JSON, чужий артикул, некоректна сторінка, видалення, завершений результат unknown. Робочу базу вони не очищають. JVM-стаби Android не підходять для цієї перевірки.
 +
 +UI-сценарії у HistoryUiHarness: `-e mode ui-create` (тільки свіжа тестова база), `ui-restart`, `ui-verify-delete`. Між ними виконати `adb shell am force-stop ua.chyzhevskyi.ohmlette`. Вони створюють три контрольні картки, перевіряють перезапуск/скасування/видалення/мережеву помилку та зберігають справжні скріншоти в external files `lab4-tests`. Не запускати ui-create поверх власної історії користувача: очікується порожній стан. Backend має працювати на ПК:8000, adb reverse — налаштований. Підсумки й конкретні обмеження прогону — docs/lab4/VALIDATION.md.
++
++Режим ui-continue призначений лише для продовження тесту, який устиг створити рівно першу контрольну картку; додає два наступні запити. Його не слід запускати на довільній історії. З custom Instrumentation треба читати PASS/FAIL у stream: код виходу adb сам по собі не доводить успіх тестів.
