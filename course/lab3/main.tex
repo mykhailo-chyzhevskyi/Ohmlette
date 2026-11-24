@@ -1,0 +1,108 @@
+\documentclass[14pt,a4paper]{extarticle}
+\pagestyle{empty}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{ukrainian}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}\newfontfamily\ukrainianfont{Times New Roman}}{\setmainfont{Libertinus Serif}\newfontfamily\ukrainianfont{Libertinus Serif}}
+\IfFontExistsTF{Courier New}{\setmonofont{Courier New}\newfontfamily\ukrainianfonttt{Courier New}}{\setmonofont{DejaVu Sans Mono}\newfontfamily\ukrainianfonttt{DejaVu Sans Mono}}
+\usepackage[top=20mm,bottom=20mm,left=25mm,right=15mm]{geometry}
+\usepackage{setspace,indentfirst,graphicx,float,caption,enumitem,titlesec,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\captionsetup{font=it,justification=centering}
+\titleformat{\section}{\normalfont\normalsize\bfseries\centering}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0.8\baselineskip}{0.4\baselineskip}
+\graphicspath{{images/}}
+\begin{document}
+\begin{titlepage}
+\begin{center}
+Міністерство освіти і науки України
+
+Національний університет «Львівська політехніка»
+
+\vspace{0.7cm}
+\includegraphics[height=7cm]{logo.png}
+
+\vspace{1cm}
+\textbf{Звіт до лабораторної роботи №3}
+
+з дисципліни
+
+«Програмування мобільних додатків»
+
+на тему
+
+«Vibe Coding та Knowledge Base проєкту»
+\vspace{1.5cm}
+\end{center}
+\begin{flushright}
+Виконав:\\студент групи АП-41\\Чижевський М. М.\\[1cm]
+Прийняв:\\доц. каф. ІКТ, докт. ф.\\Андрущак В. С.
+\end{flushright}
+\vfill
+\begin{center}Львів 2026\end{center}
+\end{titlepage}
+
+\section*{Мета роботи}
+Підготувати Ohmlette до роботи з coding agent, перевірити вплив контексту та додати одну функцію невеликими кроками.
+
+\section*{Підготовка проєкту}
+Я створив Knowledge Base у папці \texttt{docs/kb}. У ній описав призначення програми, реальну структуру Android і backend, HTTP API, AI-класифікатор та порядок перевірок. Окремо позначив заплановані функції, яких у коді ще немає.
+
+У \texttt{AGENTS.md} записав правила для агента: спочатку прочитати KB, перевірити стан Git, скласти план, робити невеликі зміни й переглядати diff. Після змін потрібно виконати відповідні тести та оновити документацію. Базовим станом був коміт \texttt{7925ca2}.
+
+\section*{Порівняння без контексту та з KB}
+Для перевірки я використав двох окремих агентів без історії нашого чату. Обом поставив однакове питання: як Ohmlette обробляє даташит, де працює AI та що повертається користувачу. Першому надав лише короткий опис додатка, другому — ще й файли KB.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{3.3cm}|p{4.2cm}|p{6cm}|}
+\hline
+\textbf{Питання} & \textbf{Без KB} & \textbf{З KB}\\ \hline
+Де працює AI? & Даних недостатньо & Python backend на ПК\\ \hline
+Який алгоритм? & Невідомо & Naive Bayes, не LLM\\ \hline
+Що передається? & Невідомо & Артикул і URL або PDF у base64\\ \hline
+Що отримуємо? & Відомо лише про картку & Тип компонента, фрагменти й сторінки PDF\\ \hline
+\end{tabular}
+\end{center}
+
+Без KB агент не вигадував реалізацію, але не міг її пояснити. З KB він назвав технології та обмеження, зокрема відсутність розбору min/typ/max. Повні відповіді збережено у \texttt{docs/lab3/EXPERIMENT.md}.
+
+\clearpage
+\section*{Нова функція}
+Я додав кнопку «Перевірити backend». Спочатку склав план, потім написав окремий HTTP-клієнт і п'ять тестів, після цього підключив кнопку до екрана. На кожному кроці переглядав \texttt{git diff}; підсумкові зміни збережено у \texttt{feature.diff}.
+
+Кнопка надсилає \texttt{GET /health}. Якщо сервер повертає HTTP 200 і \texttt{status: ok}, з'являється повідомлення про доступність. При помилці показується пояснення. Після зміни адреси попередній статус очищається.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=13cm,keepaspectratio]{s1_lab3.png}
+\caption{Backend доступний}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=13cm,keepaspectratio]{s2_lab3.png}
+\caption{Помилка перевірки}
+\end{minipage}
+\end{figure}
+
+APK успішно зібрався. Пройшли 11 JVM-тестів Android, чотири тести backend та HTTP-перевірка з реальним PDF. Стани нової кнопки перевірив на емуляторі API 37.0.
+
+\clearpage
+\section*{Перевірка попереднього сценарію}
+Після додавання кнопки я повторив сценарій лабораторної №2: вказав артикул BZX84C2V4LT1G і URL даташита onsemi, створив картку та отримав тип «Діод» із фрагментом зі сторінки 3. Формат \texttt{POST /v1/cards} не змінювався.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\textwidth,height=14cm,keepaspectratio]{s3_lab3.png}
+\caption{Картка даташита після оновлення}
+\end{figure}
+
+\section*{Висновок}
+Я підготував KB і правила роботи агента, порівняв відповіді з контекстом та без нього. За коротким планом додав перевірку backend, переглянув зміни й виконав тести. Попередній сценарій залишився працездатним, документацію оновив.
+\end{document}

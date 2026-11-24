@@ -1,0 +1,150 @@
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/BackendHealthClient.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/BackendHealthClient.kt
+new file mode 100644
+index 0000000..e1585be
+--- /dev/null
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/BackendHealthClient.kt
+@@ -0,0 +1,33 @@
++package ua.chyzhevskyi.ohmlette.datasheets
++
++import java.net.HttpURLConnection
++import java.net.URI
++
++/** A small HTTP probe independent of Android UI. */
++class BackendHealthClient {
++    fun check(endpoint: String): String {
++        val uri = try { URI(endpoint.trim()) } catch (_: Exception) { error("Перевірте адресу backend") }
++        require(uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null) { "Вкажіть HTTP(S)-адресу backend без параметрів" }
++        val connection = URI(uri.toString().trimEnd('/') + "/health").toURL().openConnection() as HttpURLConnection
++        try {
++            connection.requestMethod = "GET"
++            connection.connectTimeout = 5000
++            connection.readTimeout = 5000
++            connection.instanceFollowRedirects = false
++            val code = connection.responseCode
++            require(code == 200) { "Backend повернув HTTP $code" }
++            val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
++                val buffer = CharArray(4097)
++                var size = 0
++                while(size < buffer.size) {
++                    val read = reader.read(buffer, size, buffer.size-size)
++                    if(read < 0) break
++                    size += read
++                }
++                require(size <= 4096) { "Завелика відповідь backend" }
++                String(buffer, 0, size)
++            }
++            return text
++        } finally { connection.disconnect() }
++    }
++}
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
+index e0d4d88..5a7f905 100644
+--- a/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
+@@ -25,7 +25,7 @@ private val main = Handler(Looper.getMainLooper())
+ private const val LIMIT = 15 * 1024 * 1024
+ 
+ private fun createCard(endpoint: String, part: String, link: String, file: Uri?, context: Context): JSONObject {
+-    val url = URL(endpoint.trimEnd('/') + "/v1/cards")
++    val url = URL(endpoint.trim().trimEnd('/') + "/v1/cards")
+     require(url.protocol in listOf("http", "https") && url.host.isNotBlank()) { "Перевірте адресу backend" }
+     val payload = JSONObject().put("partNumber", part.trim())
+     if (file != null) {
+@@ -71,12 +71,37 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
+     var card by remember { mutableStateOf<JSONObject?>(null) }
+     var cardEndpoint by remember { mutableStateOf("") }
+     var saved by remember { mutableStateOf(false) }
++    var checking by remember { mutableStateOf(false) }
++    var healthMessage by remember { mutableStateOf<String?>(null) }
++    var healthFailed by remember { mutableStateOf(false) }
+     var alive by remember { mutableStateOf(true) }
+     DisposableEffect(Unit) { alive = true; onDispose { alive = false } }
+     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> file = uri; card = null }
+     Text("Картка даташита", style = MaterialTheme.typography.headlineSmall)
+     Text("Навчальний MVP: PDF обробляється на твоєму ПК. Без хмарного AI.")
+-    OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Адреса backend") }, supportingText = { Text("Емулятор: 10.0.2.2:8000. Телефон: IP комп'ютера у Wi-Fi.") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
++    OutlinedTextField(endpoint, { endpoint = it; healthMessage = null; healthFailed = false }, label = { Text("Адреса backend") }, supportingText = { Text("Емулятор: 10.0.2.2:8000. Через adb reverse: 127.0.0.1:8000.") }, enabled = !busy && !checking, modifier = Modifier.fillMaxWidth())
++    OutlinedButton(onClick = {
++        checking = true; healthMessage = null; healthFailed = false
++        val address = endpoint
++        requests.execute {
++            val outcome = runCatching {
++                val response = JSONObject(BackendHealthClient().check(address))
++                require(response.optString("status") == "ok") { "Некоректна відповідь /health" }
++                "Backend доступний · " + response.optString("ai", "status: ok")
++            }
++            main.post {
++                if(alive) {
++                    checking = false
++                    outcome.onSuccess { healthMessage = it }.onFailure {
++                        healthFailed = true
++                        healthMessage = "Backend недоступний: " + (it.message ?: "перевірте адресу та запуск сервера")
++                    }
++                }
++            }
++        }
++    }, enabled = !busy && !checking && endpoint.isNotBlank()) { Text(if(checking) "Перевіряю…" else "Перевірити backend") }
++    if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
++    healthMessage?.let { Text(it, color = if(healthFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+     OutlinedTextField(part, { part = it; card = null }, label = { Text("Точний артикул") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+     OutlinedTextField(link, { link = it; file = null; card = null }, label = { Text("HTTPS-посилання на PDF") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+     OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text(if(file == null) "Обрати PDF на телефоні" else "Обрано PDF · змінити") }
+@@ -90,11 +115,11 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
+             main.post {
+                 if(alive) {
+                     busy = false
+-                    outcome.onSuccess { card = it; cardEndpoint = address }.onFailure { error = it.message ?: "Не вдалося з'єднатися з backend" }
++                    outcome.onSuccess { card = it; cardEndpoint = address.trim() }.onFailure { error = it.message ?: "Не вдалося з'єднатися з backend" }
+                 }
+             }
+         }
+-    }, enabled = !busy && part.isNotBlank() && (file != null || link.isNotBlank())) { Text("Створити картку") }
++    }, enabled = !busy && !checking && part.isNotBlank() && (file != null || link.isNotBlank())) { Text("Створити картку") }
+     if(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Завантаження PDF та аналіз…") }
+     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+     card?.let { result ->
+diff --git a/app/src/test/java/ua/chyzhevskyi/ohmlette/BackendHealthClientTest.kt b/app/src/test/java/ua/chyzhevskyi/ohmlette/BackendHealthClientTest.kt
+new file mode 100644
+index 0000000..0e0c78d
+--- /dev/null
++++ b/app/src/test/java/ua/chyzhevskyi/ohmlette/BackendHealthClientTest.kt
+@@ -0,0 +1,39 @@
++package ua.chyzhevskyi.ohmlette
++
++import com.sun.net.httpserver.HttpServer
++import org.junit.Assert.*
++import org.junit.Test
++import ua.chyzhevskyi.ohmlette.datasheets.BackendHealthClient
++import java.net.InetSocketAddress
++
++class BackendHealthClientTest {
++    private fun response(code: Int, body: String, test: (String) -> Unit) {
++        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
++        server.createContext("/health") { exchange ->
++            val bytes = body.toByteArray()
++            exchange.sendResponseHeaders(code, bytes.size.toLong())
++            exchange.responseBody.use { it.write(bytes) }
++        }
++        server.start()
++        try { test("http://127.0.0.1:${server.address.port}") } finally { server.stop(0) }
++    }
++    @Test fun readsHealth() = response(200, "{\"status\":\"ok\"}") { url ->
++        assertEquals("{\"status\":\"ok\"}", BackendHealthClient().check("  $url/  "))
++    }
++    @Test fun rejectsHttpError() = response(503, "down") { url ->
++        assertTrue(runCatching { BackendHealthClient().check(url) }.exceptionOrNull()!!.message!!.contains("503"))
++    }
++    @Test fun rejectsOversizedBody() = response(200, "a".repeat(5000)) { url ->
++        assertTrue(runCatching { BackendHealthClient().check(url) }.isFailure)
++    }
++    @Test fun rejectsInvalidAddress() {
++        for(url in listOf("", "file:///tmp/a", "http://", "http://user:password@localhost"))
++            assertTrue(runCatching { BackendHealthClient().check(url) }.isFailure)
++    }
++    @Test fun reportsUnavailableServer() {
++        val socket = java.net.ServerSocket(0)
++        val port = socket.localPort
++        socket.close()
++        assertTrue(runCatching { BackendHealthClient().check("http://127.0.0.1:$port") }.isFailure)
++    }
++}

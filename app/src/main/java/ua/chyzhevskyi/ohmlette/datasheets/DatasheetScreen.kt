@@ -25,7 +25,7 @@ private val main = Handler(Looper.getMainLooper())
 private const val LIMIT = 15 * 1024 * 1024
 
 private fun createCard(endpoint: String, part: String, link: String, file: Uri?, context: Context): JSONObject {
-    val url = URL(endpoint.trimEnd('/') + "/v1/cards")
+    val url = URL(endpoint.trim().trimEnd('/') + "/v1/cards")
     require(url.protocol in listOf("http", "https") && url.host.isNotBlank()) { "Перевірте адресу backend" }
     val payload = JSONObject().put("partNumber", part.trim())
     if (file != null) {
@@ -71,12 +71,37 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     var card by remember { mutableStateOf<JSONObject?>(null) }
     var cardEndpoint by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var healthMessage by remember { mutableStateOf<String?>(null) }
+    var healthFailed by remember { mutableStateOf(false) }
     var alive by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { alive = true; onDispose { alive = false } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> file = uri; card = null }
     Text("Картка даташита", style = MaterialTheme.typography.headlineSmall)
     Text("Навчальний MVP: PDF обробляється на твоєму ПК. Без хмарного AI.")
-    OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Адреса backend") }, supportingText = { Text("Емулятор: 10.0.2.2:8000. Телефон: IP комп'ютера у Wi-Fi.") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(endpoint, { endpoint = it; healthMessage = null; healthFailed = false }, label = { Text("Адреса backend") }, supportingText = { Text("Емулятор: 10.0.2.2:8000. Через adb reverse: 127.0.0.1:8000.") }, enabled = !busy && !checking, modifier = Modifier.fillMaxWidth())
+    OutlinedButton(onClick = {
+        checking = true; healthMessage = null; healthFailed = false
+        val address = endpoint
+        requests.execute {
+            val outcome = runCatching {
+                val response = JSONObject(BackendHealthClient().check(address))
+                require(response.optString("status") == "ok") { "Некоректна відповідь /health" }
+                "Backend доступний · " + response.optString("ai", "status: ok")
+            }
+            main.post {
+                if(alive) {
+                    checking = false
+                    outcome.onSuccess { healthMessage = it }.onFailure {
+                        healthFailed = true
+                        healthMessage = "Backend недоступний: " + (it.message ?: "перевірте адресу та запуск сервера")
+                    }
+                }
+            }
+        }
+    }, enabled = !busy && !checking && endpoint.isNotBlank()) { Text(if(checking) "Перевіряю…" else "Перевірити backend") }
+    if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+    healthMessage?.let { Text(it, color = if(healthFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
     OutlinedTextField(part, { part = it; card = null }, label = { Text("Точний артикул") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(link, { link = it; file = null; card = null }, label = { Text("HTTPS-посилання на PDF") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
     OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text(if(file == null) "Обрати PDF на телефоні" else "Обрано PDF · змінити") }
@@ -90,11 +115,11 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
             main.post {
                 if(alive) {
                     busy = false
-                    outcome.onSuccess { card = it; cardEndpoint = address }.onFailure { error = it.message ?: "Не вдалося з'єднатися з backend" }
+                    outcome.onSuccess { card = it; cardEndpoint = address.trim() }.onFailure { error = it.message ?: "Не вдалося з'єднатися з backend" }
                 }
             }
         }
-    }, enabled = !busy && part.isNotBlank() && (file != null || link.isNotBlank())) { Text("Створити картку") }
+    }, enabled = !busy && !checking && part.isNotBlank() && (file != null || link.isNotBlank())) { Text("Створити картку") }
     if(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Завантаження PDF та аналіз…") }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     card?.let { result ->
