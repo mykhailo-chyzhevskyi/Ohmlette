@@ -4,6 +4,8 @@
 
 Матеріали курсу: [звіт №1](course/lab1/main.tex), [звіт №2](course/lab2/main.tex), [план робіт](course/DEVELOPMENT_PLAN.md), [чекліст функцій](course/FEATURE_CHECKLIST.md). Backend та сценарій №2 описані в [backend/README.md](backend/README.md).
 
+Наступні роботи: [№3](course/lab3/main.tex), [№4 DOCX](course/lab4/lab4_Chyzhevskyi.docx), [№4 LaTeX](course/lab4/main.tex). [Самоперевірка 1–3](docs/review/COURSE_AUDIT.md), [фактичні результати №4](docs/lab4/VALIDATION.md), [підготовка до захисту](docs/lab4/DEFENSE.md).
+
 Офлайн-інструменти електронного інженера для Android. Початкова версія: перерахунок інженерних префіксів і підбір найближчих номіналів E12/E24/E96.
 
 ## Запуск

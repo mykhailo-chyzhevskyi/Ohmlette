@@ -1,0 +1,793 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+new file mode 100644
+index 0000000..dc560f7
+--- /dev/null
++++ b/CHANGELOG.md
+@@ -0,0 +1,5 @@
++# Зміни
++
++## 24.11.2026 — лабораторна №4
++
++Автоматична SQLite-історія завершених запитів, валідація відповіді перед записом, список і деталі, підтвердження видалення. Додано окремі DAO, Repository, ViewModel та Android instrumentation-перевірки. Backend і модель не змінено. Рішення зафіксовано в docs/lab4/SPEC.md до реалізації.
+diff --git a/README.md b/README.md
+index cc5be9e..41d00fc 100644
+--- a/README.md
++++ b/README.md
+@@ -20,10 +20,12 @@
+ - `MainActivity.kt` — головний екран і два інструменти Compose. Стан введення зберігається при повороті екрана.
+ - `EngineeringTest.kt` — перевірки префіксів, меж декад, номіналів і некоректного введення.
+ 
+-Арифметичний парсер, резисторні мережі, допуски, RC-фільтри й постійна історія ще не реалізовані. Список майбутніх модулів — у FEATURE_CHECKLIST.md у батьківській папці. Версія для ПК запланована пізніше.
++У №4 додано автоматичну локальну історію карток даташитів: SQLite, новіші результати зверху, деталі без backend, видалення з підтвердженням. Повторний успішний запит додає окремий запис. AI-дані залишаються неперевіреними; PDF на телефон не зберігається. [Специфікація](docs/lab4/SPEC.md), [рішення](docs/kb/DECISIONS.md), [обмеження](docs/kb/KNOWN_LIMITATIONS.md).
++
++Арифметичний парсер, резисторні мережі, допуски й RC-фільтри ще не реалізовані. Список майбутніх модулів — [course/FEATURE_CHECKLIST.md](course/FEATURE_CHECKLIST.md). Версія для ПК запланована пізніше.
+ 
+ ## Перевірка першої версії
+ 
+-Debug APK успішно зібрано. Шість JVM-тестів розрахунків пройдено. Запуск і вигляд на емуляторі/смартфоні ще не перевірені.
++Перший етап мав шість JVM-тестів; після №3 їх 11. Сценарій даташита й health перевірялися на емуляторі в №2–3. Нові результати перевірок №4 зберігаються окремо в docs/lab4/. Запуск на фізичному Pixel 8 не слід вважати перевіреним за результатом емулятора.
+ 
+ На Windows JVM-тести можуть не знаходити класи, якщо шлях проєкту або кешу містить кирилицю. Для такого випадку можна задати `GRADLE_USER_HOME` і `OHMLETTE_BUILD_DIR` як абсолютні шляхи без кирилиці та запускати тести з `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`. `OHMLETTE_BUILD_DIR` змінює каталог результатів модуля app, а не вихідний код.
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index b6342f4..56d4a60 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,6 +13,7 @@ android {
+         targetSdk = 37
+         versionCode = 1
+         versionName = "0.1.0"
++        testInstrumentationRunner = "ua.chyzhevskyi.ohmlette.history.HistoryInstrumentation"
+     }
+     buildFeatures { compose = true }
+     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+diff --git a/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryInstrumentation.kt b/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryInstrumentation.kt
+new file mode 100644
+index 0000000..32e9a3a
+--- /dev/null
++++ b/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryInstrumentation.kt
+@@ -0,0 +1,86 @@
++package ua.chyzhevskyi.ohmlette.history
++
++import android.app.Activity
++import android.app.Instrumentation
++import android.os.Bundle
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** Real-device SQLite and protocol tests, using only the Android test framework. */
++class HistoryInstrumentation : Instrumentation() {
++    private var mode = "database"
++    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); mode = arguments?.getString("mode") ?: "database"; start() }
++    override fun onStart() {
++        if(mode.startsWith("ui")) {
++            try {
++                val result = HistoryUiHarness(this).run(mode)
++                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$result\n") })
++            } catch(error: Throwable) {
++                finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\nFAIL ${error.stackTraceToString()}"); putString("failure", error.toString()) })
++            }
++            return
++        }
++        val name = "history-test-${java.util.UUID.randomUUID()}.db"
++        var repository: HistoryRepository? = null
++        val log = StringBuilder()
++        var passed = 0
++        fun test(label: String, block: () -> Unit) { block(); passed++; log.appendLine("PASS $label") }
++        fun fixture(part: String) = JSONObject().apply {
++            put("schemaVersion", 1); put("partNumber", part); put("status", "unverified")
++            put("documentId", "a".repeat(64)); put("pageCount", 3); put("summary", "Test card")
++            put("classification", JSONObject().put("type", "diode").put("label", "Діод").put("method", "test").put("unverified", true))
++            put("partFound", true)
++            put("evidence", JSONArray().put(JSONObject().put("page", 3).put("quote", "Test evidence $part").put("status", "unverified")))
++            put("parameters", JSONArray()); put("limitations", JSONArray().put("Unverified"))
++        }
++        try {
++            repository = HistoryRepository(HistoryDao(targetContext, name))
++            var repo = repository!!
++            test("empty") { check(repo.list().isEmpty()) }
++            val first = repo.add("PART1", false, "https://example.org/data.pdf?token=secret#page=3", fixture("PART1"))
++            val second = repo.add("PART2", true, "content://private/file", fixture("PART2"))
++            test("two inputs and own results") {
++                check(repo.get(first.id)!!.partNumber == "PART1")
++                check(JSONObject(repo.get(second.id)!!.resultJson).getString("partNumber") == "PART2")
++                check(repo.list().first().id == second.id)
++            }
++            val repeated = repo.add("PART1", false, "https://example.org/data.pdf", fixture("PART1"))
++            test("repeat appends") { check(repeated.id != first.id && repo.list().size == 3) }
++            test("redacted source") {
++                check(repo.get(first.id)!!.sourceSummary == "https://example.org/data.pdf")
++                check(repo.get(second.id)!!.sourceSummary == "PDF-файл")
++            }
++            repo.close()
++            repo = HistoryRepository(HistoryDao(targetContext, name)); repository = repo
++            test("close and reopen") { check(repo.list().size == 3 && repo.get(first.id) != null) }
++            test("incomplete result not inserted") {
++                val before = repo.list().size
++                check(runCatching { repo.add("PART1", false, "", JSONObject().put("error", "bad")) }.isFailure)
++                check(repo.list().size == before)
++            }
++            test("wrong input not inserted") {
++                check(runCatching { repo.add("WRONG", true, "", fixture("PART1")) }.isFailure)
++                check(repo.list().size == 3)
++            }
++            test("bad evidence not inserted") {
++                val bad = fixture("PART1")
++                bad.getJSONArray("evidence").getJSONObject(0).put("page", 99)
++                check(runCatching { repo.add("PART1", true, "", bad) }.isFailure)
++                check(repo.list().size == 3)
++            }
++            repo.delete(first.id)
++            repo.close()
++            repo = HistoryRepository(HistoryDao(targetContext, name)); repository = repo
++            test("delete survives reopen") { check(repo.get(first.id) == null && repo.list().size == 2) }
++            val unknown = fixture("NO-PART").put("partFound", false).put("evidence", JSONArray())
++            unknown.getJSONObject("classification").put("type", "unknown").put("label", "Не визначено")
++            test("completed unknown result accepted") { repo.add("NO-PART", true, "", unknown); check(repo.list().size == 3) }
++            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$log\n$passed tests passed\n"); putInt("passed", passed) })
++        } catch(error: Throwable) {
++            finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n$log\nFAIL ${error.stackTraceToString()}"); putString("failure", error.toString()) })
++        } finally {
++            repository?.close()
++            targetContext.deleteDatabase(name)
++        }
++    }
++}
+diff --git a/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryUiHarness.kt b/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryUiHarness.kt
+new file mode 100644
+index 0000000..8a5a2ae
+--- /dev/null
++++ b/app/src/androidTest/java/ua/chyzhevskyi/ohmlette/history/HistoryUiHarness.kt
+@@ -0,0 +1,117 @@
++package ua.chyzhevskyi.ohmlette.history
++
++import android.app.Instrumentation
++import android.content.Intent
++import android.graphics.Bitmap
++import android.os.Bundle
++import android.os.SystemClock
++import android.view.accessibility.AccessibilityNodeInfo
++import java.io.File
++
++/** Exercises actual Compose accessibility nodes and saves actual device screenshots. */
++class HistoryUiHarness(private val test: Instrumentation) {
++    private val automation get() = test.uiAutomation
++    private val out = File(test.targetContext.getExternalFilesDir(null), "lab4-tests").apply { mkdirs() }
++    private fun nodes(root: AccessibilityNodeInfo? = automation.rootInActiveWindow): List<AccessibilityNodeInfo> {
++        if(root == null) return emptyList()
++        return buildList { add(root); for(i in 0 until root.childCount) addAll(nodes(root.getChild(i))) }
++    }
++    private fun find(text: String) = nodes().firstOrNull { it.text?.toString()?.lines()?.contains(text) == true }
++    private fun await(text: String, timeout: Long = 60000) {
++        val end = SystemClock.uptimeMillis() + timeout
++        var forward = true
++        while(SystemClock.uptimeMillis() < end) {
++            if(find(text) != null) return
++            if(text != "Wait" && find("Wait") != null) tap("Wait")
++            val scroll = nodes().firstOrNull { it.isScrollable }
++            if(scroll != null && !scroll.performAction(if(forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) forward = !forward
++            SystemClock.sleep(500)
++        }
++        error("Missing '$text': " + nodes().mapNotNull { it.text }.joinToString(" | "))
++    }
++    private fun tap(text: String) {
++        await(text)
++        find(text)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
++        SystemClock.sleep(250)
++        var node = find(text)
++        while(node != null && !node.isClickable) node = node.parent
++        check(node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) { "Cannot click $text" }
++        SystemClock.sleep(400)
++    }
++    private fun setField(index: Int, value: String) {
++        var fields = nodes().filter { it.isEditable }
++        val end = SystemClock.uptimeMillis()+60000
++        while(fields.size <= index && SystemClock.uptimeMillis()<end) {
++            nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
++            SystemClock.sleep(200)
++            fields = nodes().filter { it.isEditable }
++        }
++        check(fields.size > index) { "Fields: ${nodes().map { "${it.className}: ${it.text}" }}" }
++        fields[index].performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
++        check(fields[index].performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
++            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
++        }))
++        SystemClock.sleep(250)
++    }
++    private fun snap(name: String) {
++        SystemClock.sleep(450)
++        val bitmap = automation.takeScreenshot() ?: error("Screenshot unavailable")
++        File(out, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
++        bitmap.recycle()
++    }
++    private fun home() { tap("← Інструменти") }
++    fun run(mode: String): String {
++        val intent = test.targetContext.packageManager.getLaunchIntentForPackage(test.targetContext.packageName)!!
++        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
++        test.startActivitySync(intent)
++        // A slow emulator can leave a system ANR dialog over the application.
++        // Wait for the system process rather than recording the dialog as app UI.
++        find("Wait")?.let { tap("Wait") }
++        await("Ohmlette")
++        if(mode == "ui-dump") return nodes().joinToString("\n") { "${it.className}: ${it.text}" }
++        if(mode == "ui-create" || mode == "ui-continue") {
++            if(mode == "ui-create") {
++                tap("04 / Історія")
++                await("Історія порожня. Створіть картку даташита — успішний результат збережеться автоматично.")
++                snap("s1_lab4")
++                home()
++            }
++            tap("03 / Даташити")
++            setField(0, "http://127.0.0.1:8000")
++            val parts = if(mode == "ui-create") listOf("BZX84C2V4LT1G", "BZX84C2V7LT1G", "BZX84C2V7LT1G") else listOf("BZX84C2V7LT1G", "BZX84C2V7LT1G")
++            for(part in parts) {
++                setField(1, part)
++                tap("Створити картку")
++                await("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.", 90000)
++            }
++            home(); tap("04 / Історія"); await("Записів: 3 · новіші зверху"); snap("s2_lab4")
++            tap("BZX84C2V4LT1G")
++            await("Статус запиту: готово · AI-дані: неперевірено")
++            snap("s3_lab4")
++            return "PASS ui-create: empty, two different inputs, repeated query appends, own details; screenshots $out"
++        }
++        if(mode == "ui-restart") {
++            tap("04 / Історія"); await("Записів: 3 · новіші зверху"); snap("s4_lab4")
++            tap("BZX84C2V4LT1G"); tap("Видалити запис"); await("Видалити запис?"); snap("s5_lab4")
++            tap("Залишити"); await("Статус запиту: готово · AI-дані: неперевірено")
++            tap("Видалити запис"); tap("Видалити"); await("Записів: 2 · новіші зверху"); snap("s6_lab4")
++            return "PASS ui-restart: persisted records, cancel deletion, confirm deletion"
++        }
++        if(mode == "ui-verify-delete") {
++            tap("04 / Історія"); await("Записів: 2 · новіші зверху")
++            check(find("BZX84C2V4LT1G") == null)
++            home(); tap("03 / Даташити"); setField(0, "http://127.0.0.1:8001"); tap("Створити картку")
++            val end = SystemClock.uptimeMillis() + 20000
++            while(SystemClock.uptimeMillis() < end && !nodes().any { it.text?.toString()?.contains("connect", true) == true }) SystemClock.sleep(150)
++            check(nodes().any { it.text?.toString()?.contains("connect", true) == true })
++            snap("s7_lab4")
++            home(); tap("04 / Історія"); await("Записів: 2 · новіші зверху")
++            home(); tap("03 / Даташити"); setField(0, "http://127.0.0.1:8000"); tap("Перевірити backend")
++            val health = SystemClock.uptimeMillis()+15000
++            while(SystemClock.uptimeMillis()<health && !nodes().any { it.text?.toString()?.startsWith("Backend доступний") == true }) SystemClock.sleep(150)
++            check(nodes().any { it.text?.toString()?.startsWith("Backend доступний") == true })
++            return "PASS ui-verify-delete: deletion survives force-stop, failed network adds nothing, lab3 health works"
++        }
++        error("Unknown UI mode")
++    }
++}
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt
+index 38061e5..424e8cf 100644
+--- a/app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt
+@@ -14,19 +14,23 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.unit.dp
+ import ua.chyzhevskyi.ohmlette.datasheets.DatasheetScreen
++import ua.chyzhevskyi.ohmlette.history.HistoryScreen
++import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
++import androidx.lifecycle.ViewModelProvider
+ 
+ class MainActivity : ComponentActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
++        val history = ViewModelProvider(this)[HistoryViewModel::class.java]
+         setContent {
+             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF006B58), background = Color(0xFFF7F9F5))) {
+-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette() }
++                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette(history) }
+             }
+         }
+     }
+ }
+ 
+-@Composable private fun Ohmlette() {
++@Composable private fun Ohmlette(history: HistoryViewModel) {
+     var screen by rememberSaveable { mutableStateOf("home") }
+     BackHandler(screen != "home") { screen = "home" }
+     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+@@ -38,11 +42,13 @@ class MainActivity : ComponentActivity() {
+                 Tool("01 / Одиниці", "Перерахунок інженерних префіксів", { screen = "units" })
+                 Tool("02 / Номінали", "Найближчі резистори E12 · E24 · E96", { screen = "resistors" })
+                 Tool("03 / Даташити", "PDF → AI-класифікація → чернетка картки", { screen = "datasheets" })
++                Tool("04 / Історія", "Попередні запити та результати офлайн", { screen = "history" })
+                 Text("Далі: резисторні мережі, допуски та RC-фільтри.", style = MaterialTheme.typography.bodyMedium)
+             }
+             "units" -> Units()
+             "resistors" -> Resistors()
+-            "datasheets" -> DatasheetScreen()
++            "datasheets" -> DatasheetScreen(history)
++            "history" -> HistoryScreen(history)
+         }
+     }
+ }
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
+index 5a7f905..9b3afe3 100644
+--- a/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt
+@@ -19,6 +19,8 @@ import org.json.JSONObject
+ import java.net.HttpURLConnection
+ import java.net.URL
+ import java.util.concurrent.Executors
++import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
++import ua.chyzhevskyi.ohmlette.history.CardValidator
+ 
+ private val requests = Executors.newSingleThreadExecutor()
+ private val main = Handler(Looper.getMainLooper())
+@@ -55,11 +57,12 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
+         val body = (if(code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() } ?: error("Порожня відповідь")
+         val result = JSONObject(body)
+         require(code in 200..299) { result.optString("error", "Помилка HTTP $code") }
++        CardValidator.validate(result, part)
+         return result
+     } finally { connection.disconnect() }
+ }
+ 
+-@Composable fun DatasheetScreen() {
++@Composable fun DatasheetScreen(history: HistoryViewModel) {
+     val context = LocalContext.current
+     val prefs = remember { context.getSharedPreferences("backend", Context.MODE_PRIVATE) }
+     var endpoint by rememberSaveable { mutableStateOf(prefs.getString("url", "http://10.0.2.2:8000")!!) }
+@@ -70,7 +73,6 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
+     var error by remember { mutableStateOf<String?>(null) }
+     var card by remember { mutableStateOf<JSONObject?>(null) }
+     var cardEndpoint by remember { mutableStateOf("") }
+-    var saved by remember { mutableStateOf(false) }
+     var checking by remember { mutableStateOf(false) }
+     var healthMessage by remember { mutableStateOf<String?>(null) }
+     var healthFailed by remember { mutableStateOf(false) }
+@@ -107,11 +109,15 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
+     OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text(if(file == null) "Обрати PDF на телефоні" else "Обрано PDF · змінити") }
+     if(file != null) TextButton(onClick = { file = null }, enabled = !busy) { Text("Використати посилання замість файла") }
+     Button(onClick = {
+-        busy = true; error = null; card = null; saved = false
++        busy = true; error = null; card = null
+         val address = endpoint; val number = part; val source = link; val chosen = file
+         prefs.edit().putString("url", address).apply()
+         requests.execute {
+-            val outcome = runCatching { createCard(address, number, source, chosen, context.applicationContext) }
++            val outcome = runCatching {
++                createCard(address, number, source, chosen, context.applicationContext).also { result ->
++                    history.recordSuccess(number, chosen != null, source, result)
++                }
++            }
+             main.post {
+                 if(alive) {
+                     busy = false
+@@ -140,12 +146,7 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
+             }
+             val limitations = result.getJSONArray("limitations")
+             for(i in 0 until limitations.length()) Text(limitations.getString(i), style = MaterialTheme.typography.bodySmall)
+-            OutlinedButton(onClick = {
+-                runCatching {
+-                    val dir = java.io.File(context.filesDir, "cards").apply { mkdirs() }
+-                    java.io.File(dir, result.getString("documentId") + "-" + result.getString("partNumber").hashCode() + ".json").writeText(result.toString(2))
+-                }.onSuccess { saved = true }.onFailure { error = "Не вдалося зберегти картку" }
+-            }) { Text(if(saved) "Картку збережено на телефоні" else "Зберегти картку") }
++            Text("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.", style = MaterialTheme.typography.bodySmall)
+         } }
+     }
+ }
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/history/CardValidator.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/CardValidator.kt
+new file mode 100644
+index 0000000..97ab2b0
+--- /dev/null
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/CardValidator.kt
+@@ -0,0 +1,40 @@
++package ua.chyzhevskyi.ohmlette.history
++
++import org.json.JSONObject
++import java.net.URI
++
++object CardValidator {
++    fun validate(card: JSONObject, expectedPart: String) {
++        require(card.getInt("schemaVersion") == 1) { "Непідтримувана версія картки" }
++        require(card.getString("partNumber").equals(expectedPart.trim(), true)) { "Артикул відповіді не збігається із запитом" }
++        require(card.getString("status") == "unverified") { "Некоректний статус картки" }
++        require(card.getString("documentId").matches(Regex("[a-f0-9]{64}"))) { "Некоректний документ" }
++        val pages = card.getInt("pageCount")
++        require(pages in 1..100 && card.getString("summary").isNotBlank()) { "Неповна картка" }
++        val classification = card.getJSONObject("classification")
++        require(classification.getString("type") in setOf("diode", "resistor", "capacitor", "inductor", "unknown"))
++        require(classification.getString("label").isNotBlank() && classification.getString("method").isNotBlank())
++        require(classification.get("unverified") is Boolean && classification.getBoolean("unverified"))
++        val evidence = card.getJSONArray("evidence")
++        require(evidence.length() <= 12)
++        require(card.get("partFound") is Boolean)
++        require(card.getBoolean("partFound") == (evidence.length() > 0))
++        for (i in 0 until evidence.length()) {
++            val item = evidence.getJSONObject(i)
++            require(item.getInt("page") in 1..pages && item.getString("quote").isNotBlank())
++            require(item.getString("status") == "unverified")
++        }
++        card.getJSONArray("parameters")
++        val limitations = card.getJSONArray("limitations")
++        for (i in 0 until limitations.length()) require(limitations.get(i) is String)
++    }
++
++    fun sourceSummary(isFile: Boolean, source: String): String {
++        if (isFile) return "PDF-файл"
++        return runCatching {
++            val uri = URI(source.trim())
++            require(uri.scheme == "https" && !uri.host.isNullOrBlank())
++            URI(uri.scheme, null, uri.host, uri.port, uri.path, null, null).toString()
++        }.getOrDefault("PDF за посиланням")
++    }
++}
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryDao.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryDao.kt
+new file mode 100644
+index 0000000..5b3c99a
+--- /dev/null
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryDao.kt
+@@ -0,0 +1,55 @@
++package ua.chyzhevskyi.ohmlette.history
++
++import android.content.ContentValues
++import android.content.Context
++import android.database.sqlite.SQLiteDatabase
++import android.database.sqlite.SQLiteOpenHelper
++
++data class HistoryRecord(
++    val id: String, val createdAt: Long, val partNumber: String,
++    val sourceKind: String, val sourceSummary: String,
++    val resultSummary: String, val resultJson: String, val status: String = "ready"
++)
++
++class HistoryDao(context: Context, databaseName: String = "ohmlette-history.db") : SQLiteOpenHelper(context.applicationContext, databaseName, null, 1) {
++    override fun onCreate(db: SQLiteDatabase) {
++        db.execSQL("""CREATE TABLE history (
++            sequence INTEGER PRIMARY KEY AUTOINCREMENT,
++            id TEXT UNIQUE NOT NULL,
++            created_at INTEGER NOT NULL,
++            part_number TEXT NOT NULL,
++            source_kind TEXT NOT NULL,
++            source_summary TEXT NOT NULL,
++            result_summary TEXT NOT NULL,
++            result_json TEXT NOT NULL,
++            status TEXT NOT NULL CHECK(status = 'ready'))""")
++        db.execSQL("CREATE INDEX history_time ON history(created_at DESC, sequence DESC)")
++    }
++    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
++        error("Потрібна явна міграція історії $oldVersion → $newVersion")
++    }
++    fun insert(record: HistoryRecord) {
++        val values = ContentValues().apply {
++            put("id", record.id); put("created_at", record.createdAt)
++            put("part_number", record.partNumber); put("source_kind", record.sourceKind)
++            put("source_summary", record.sourceSummary); put("result_summary", record.resultSummary)
++            put("result_json", record.resultJson); put("status", record.status)
++        }
++        writableDatabase.insertOrThrow("history", null, values)
++    }
++    fun list(): List<HistoryRecord> = read(null, null)
++    fun get(id: String): HistoryRecord? = read("id = ?", arrayOf(id)).firstOrNull()
++    private fun read(selection: String?, args: Array<String>?): List<HistoryRecord> {
++        return readableDatabase.query("history", null, selection, args, null, null, "created_at DESC, sequence DESC").use { cursor ->
++            buildList {
++                fun text(name: String) = cursor.getString(cursor.getColumnIndexOrThrow(name))
++                while(cursor.moveToNext()) add(HistoryRecord(
++                    text("id"), cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
++                    text("part_number"), text("source_kind"), text("source_summary"),
++                    text("result_summary"), text("result_json"), text("status")
++                ))
++            }
++        }
++    }
++    fun delete(id: String) { writableDatabase.delete("history", "id = ?", arrayOf(id)) }
++}
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryRepository.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryRepository.kt
+new file mode 100644
+index 0000000..8a234f2
+--- /dev/null
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryRepository.kt
+@@ -0,0 +1,21 @@
++package ua.chyzhevskyi.ohmlette.history
++
++import org.json.JSONObject
++import java.util.UUID
++
++class HistoryRepository(private val dao: HistoryDao) {
++    fun add(partNumber: String, isFile: Boolean, source: String, card: JSONObject): HistoryRecord {
++        CardValidator.validate(card, partNumber)
++        val record = HistoryRecord(
++            UUID.randomUUID().toString(), System.currentTimeMillis(), partNumber.trim(),
++            if(isFile) "file" else "url", CardValidator.sourceSummary(isFile, source),
++            card.getJSONObject("classification").getString("label"), card.toString()
++        )
++        dao.insert(record)
++        return record
++    }
++    fun list() = dao.list()
++    fun get(id: String) = dao.get(id)
++    fun delete(id: String) = dao.delete(id)
++    fun close() = dao.close()
++}
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryScreen.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryScreen.kt
+new file mode 100644
+index 0000000..5d54a12
+--- /dev/null
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryScreen.kt
+@@ -0,0 +1,69 @@
++package ua.chyzhevskyi.ohmlette.history
++
++import androidx.activity.compose.BackHandler
++import androidx.compose.foundation.layout.*
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.unit.dp
++import org.json.JSONObject
++import java.text.SimpleDateFormat
++import java.util.Date
++import java.util.Locale
++
++private fun timestamp(time: Long) = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(time))
++
++@Composable fun HistoryScreen(viewModel: HistoryViewModel) {
++    var deleting by remember { mutableStateOf<HistoryRecord?>(null) }
++    LaunchedEffect(Unit) { viewModel.load() }
++    BackHandler(viewModel.selected != null) { viewModel.closeDetails() }
++    Text("Історія даташитів", style = MaterialTheme.typography.headlineSmall)
++    if(viewModel.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
++    viewModel.error?.let {
++        Text(it, color = MaterialTheme.colorScheme.error)
++        TextButton(onClick = { viewModel.load() }) { Text("Повторити") }
++    }
++    val selected = viewModel.selected
++    if(selected != null) {
++        TextButton(onClick = { viewModel.closeDetails() }) { Text("← До списку") }
++        Text("Історичний результат від ${timestamp(selected.createdAt)}")
++        Text(selected.partNumber, style = MaterialTheme.typography.titleLarge)
++        Text("Статус запиту: готово · AI-дані: неперевірено")
++        Text("Джерело: ${selected.sourceSummary}")
++        val card = runCatching { JSONObject(selected.resultJson) }.getOrNull()
++        if(card == null) Text("Не вдалося прочитати збережений результат", color = MaterialTheme.colorScheme.error)
++        else {
++            Text(selected.resultSummary, style = MaterialTheme.typography.titleMedium)
++            Text(card.optString("summary"))
++            if(!card.optBoolean("partFound")) Text("Артикул не знайдено в документі")
++            val evidence = card.getJSONArray("evidence")
++            for(i in 0 until evidence.length()) {
++                val item = evidence.getJSONObject(i)
++                Text("Сторінка ${item.getInt("page")}", style = MaterialTheme.typography.titleMedium)
++                Text(item.getString("quote"))
++            }
++            Text("Текст картки доступний офлайн. Сам PDF на телефон не зберігається.", style = MaterialTheme.typography.bodySmall)
++        }
++        OutlinedButton(onClick = { deleting = selected }, enabled = !viewModel.loading) { Text("Видалити запис") }
++    } else if(!viewModel.loading && viewModel.records.isEmpty() && viewModel.error == null) {
++        Text("Історія порожня. Створіть картку даташита — успішний результат збережеться автоматично.")
++    } else {
++        Text("Записів: ${viewModel.records.size} · новіші зверху")
++        viewModel.records.forEach { record ->
++            OutlinedCard(onClick = { viewModel.open(record.id) }, enabled = !viewModel.loading, modifier = Modifier.fillMaxWidth()) {
++                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
++                    Text(record.partNumber, style = MaterialTheme.typography.titleMedium)
++                    Text(timestamp(record.createdAt))
++                    Text("${record.resultSummary} · готово · неперевірено")
++                    Text(record.sourceSummary, maxLines = 2, style = MaterialTheme.typography.bodySmall)
++                }
++            }
++        }
++    }
++    deleting?.let { record ->
++        AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Видалити запис?") },
++            text = { Text("${record.partNumber}, ${timestamp(record.createdAt)}. Цю дію не можна скасувати.") },
++            confirmButton = { TextButton(onClick = { deleting = null; viewModel.delete(record.id) }) { Text("Видалити") } },
++            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Залишити") } })
++    }
++}
+diff --git a/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryViewModel.kt b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryViewModel.kt
+new file mode 100644
+index 0000000..f6726d9
+--- /dev/null
++++ b/app/src/main/java/ua/chyzhevskyi/ohmlette/history/HistoryViewModel.kt
+@@ -0,0 +1,59 @@
++package ua.chyzhevskyi.ohmlette.history
++
++import android.app.Application
++import android.os.Handler
++import android.os.Looper
++import androidx.compose.runtime.*
++import androidx.lifecycle.AndroidViewModel
++import org.json.JSONObject
++import java.util.concurrent.Executors
++
++class HistoryViewModel(application: Application) : AndroidViewModel(application) {
++    private val repository = HistoryRepository(HistoryDao(application))
++    private val worker = Executors.newSingleThreadExecutor()
++    private val main = Handler(Looper.getMainLooper())
++    private var active = true
++    var records by mutableStateOf<List<HistoryRecord>>(emptyList()); private set
++    var selected by mutableStateOf<HistoryRecord?>(null); private set
++    var loading by mutableStateOf(false); private set
++    var error by mutableStateOf<String?>(null); private set
++
++    fun load() = execute { Update(records = repository.list(), updateSelection = true) }
++    fun open(id: String) = execute {
++        Update(selected = repository.get(id) ?: error("Запис більше не існує"), updateSelection = true)
++    }
++    fun closeDetails() { selected = null }
++    fun delete(id: String) = execute {
++        repository.delete(id)
++        Update(records = repository.list(), updateSelection = true)
++    }
++
++    // Called from the network worker after a complete, successful response.
++    // Persistence completes even if the screen leaves composition meanwhile.
++    @Synchronized fun recordSuccess(part: String, isFile: Boolean, source: String, card: JSONObject): String {
++        return repository.add(part, isFile, source, card).id
++    }
++
++    private fun execute(operation: () -> Update) {
++        loading = true; error = null
++        worker.execute {
++            val outcome = runCatching { operation() }
++            main.post {
++                if(active) {
++                    loading = false
++                    outcome.onSuccess { update ->
++                        update.records?.let { records = it }
++                        if(update.updateSelection) selected = update.selected
++                    }.onFailure { error = it.message ?: "Не вдалося прочитати історію" }
++                }
++            }
++        }
++    }
++
++    private data class Update(val records: List<HistoryRecord>? = null, val selected: HistoryRecord? = null, val updateSelection: Boolean = false)
++    override fun onCleared() {
++        active = false
++        worker.execute { repository.close() }
++        worker.shutdown()
++    }
++}
+diff --git a/docs/kb/ARCHITECTURE.md b/docs/kb/ARCHITECTURE.md
+index 0f41bad..64048e5 100644
+--- a/docs/kb/ARCHITECTURE.md
++++ b/docs/kb/ARCHITECTURE.md
+@@ -5,6 +5,7 @@ Ohmlette/
+ ├── app/src/main/java/ua/chyzhevskyi/ohmlette/
+ │   ├── MainActivity.kt
+ │   ├── Engineering.kt
++│   ├── history/                  DAO, Repository, ViewModel, Screen, Validator
+ │   └── datasheets/
+ │       ├── DatasheetScreen.kt
+ │       └── BackendHealthClient.kt
+@@ -22,17 +23,25 @@ Ohmlette/
+ 
+ ## Android
+ 
+-[MainActivity.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt) запускає Compose. `Ohmlette()` перемикає екрани рядком home/units/resistors/datasheets. Екрани одиниць і номіналів та спільні компоненти залишаються в цьому ж файлі.
++[MainActivity.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/MainActivity.kt) запускає Compose й отримує HistoryViewModel через ViewModelProvider. `Ohmlette(history)` перемикає екрани рядком home/units/resistors/datasheets/history. Екрани одиниць і номіналів та спільні компоненти залишаються в цьому ж файлі.
+ 
+ [Engineering.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/Engineering.kt) — об'єкт без Android-залежностей: parse, convert, format, nearest та таблиці номіналів. Номінали шукаються в сусідніх декадах, повертаються три найближчі за абсолютною різницею опору.
+ 
+-[DatasheetScreen.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt) зараз містить і UI, і HTTP-клієнт `createCard()`. Це ще не завершена MVVM-архітектура. Окремого ViewModel, репозиторію API, DI-контейнера чи бібліотеки навігації немає.
++[DatasheetScreen.kt](../../app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/DatasheetScreen.kt) містить і UI, і HTTP-клієнт `createCard()`. Це ще не завершена MVVM-архітектура всього застосунку. Окремий ViewModel є для історії; репозиторію API, DI-контейнера чи бібліотеки навігації немає.
+ 
+ У №3 додано BackendHealthClient: незалежний від Android UI HTTP GET /health. JSON status=ok перевіряється на екрані; показуються стани перевірки, успіху та помилки. При зміні адреси старий статус очищається. Health і створення картки взаємно блокуються на активному екрані та використовують наявний executor. Тайм-аут мережі не включає очікування у черзі executor. Вихід з екрана не скасовує вже запущений запит.
+ 
+ Запит виконується через HttpURLConnection у single-thread executor. Результат передається в UI через Handler головного потоку. Тайм-аут підключення — 10 с, читання — 90 с. Запит не скасовується при закритті екрана; прапорець alive лише не дозволяє оновити закритий UI.
+ 
+-Адреса, артикул і URL використовують rememberSaveable. Файл, busy, error та card — remember, тому не мають гарантованого відновлення при пересозданні екрана. Адреса додатково записується в SharedPreferences при відправленні. Збереження картки записує JSON у `filesDir/cards/`; екрана перегляду цих файлів немає.
++Адреса, артикул і URL використовують rememberSaveable. Файл, busy, error та card — remember, тому не мають гарантованого відновлення при пересозданні екрана. Адреса додатково записується в SharedPreferences при відправленні. У №4 ручне збереження JSON замінено автоматичним додаванням до SQLite після валідації відповіді. Старі файли `filesDir/cards/` не імпортуються.
++
++## Локальна історія (№4)
++
++`createCard → CardValidator → HistoryViewModel.recordSuccess → HistoryRepository → HistoryDao → SQLite` виконується в мережевому worker. Лише після успішного запису UI повідомляє про збереження. Некоректний JSON або мережева помилка не створюють запису.
++
++Для читання й видалення: `HistoryScreen → HistoryViewModel → worker → HistoryRepository → HistoryDao`; Handler повертає стан до UI. База `databases/ohmlette-history.db` приватна для застосунку. Таблиця history має UUID, час, артикул, очищений опис джерела, стислий і повний результат, статус ready; sequence вирішує порядок за однакового часу. Кожен повторний успішний запит додає новий рядок.
++
++Список і деталі не потребують backend. Позначка «готово» описує завершений запит; AI залишається неперевіреним. Видалення одного рядка потребує підтвердження. PDF-байти, URI файла та технічні помилки не входять до історії. Schema version=1, зміни потребують явної міграції.
+ 
+ HTTP дозволено в debug manifest. Release-версія не має цього винятку для незашифрованого HTTP. INTERNET permission є в основному manifest.
+ 
+diff --git a/docs/kb/DECISIONS.md b/docs/kb/DECISIONS.md
+new file mode 100644
+index 0000000..c3dd0cf
+--- /dev/null
++++ b/docs/kb/DECISIONS.md
+@@ -0,0 +1,9 @@
++# Рішення
++
++24.11.2026, лабораторна №4. Для однієї таблиці вибрано SQLiteOpenHelper: постійна транзакційна БД входить до Android, не потрібен додатковий генератор коду. Room доречна при збільшенні схеми; зараз DAO і Repository вже відокремлені, тому UI не залежить від SQL.
++
++Пам'ять і rememberSaveable не замінюють БД. SharedPreferences залишено для адреси backend. JSON-файли не забезпечували списку, повторних записів і окремого видалення; старі файли не мігруємо автоматично.
++
++Зберігаємо UUID, createdAt, артикул, тип/опис джерела, summary, JSON відповіді, ready. URL очищається від query, fragment і userinfo; для файла зберігається «PDF-файл». PDF/base64, content URI, адреса backend та повідомлення про мережеві помилки в таблицю не записуються. База не має додаткового шифрування.
++
++Базовий рівень №4: історія успішних результатів. Черга pending/retry, синхронізація, офлайн-генерація AI та зберігання PDF відкладені. Це не змінює майбутній план локальної моделі на телефоні.
+diff --git a/docs/kb/KNOWN_LIMITATIONS.md b/docs/kb/KNOWN_LIMITATIONS.md
+new file mode 100644
+index 0000000..83c38af
+--- /dev/null
++++ b/docs/kb/KNOWN_LIMITATIONS.md
+@@ -0,0 +1,9 @@
++# Відомі обмеження
++
++- AI — маленький Naive Bayes, не LLM; min/typ/max не виділяються. Докази — оригінальні фрагменти PDF, не перевірені параметри.
++- Backend без авторизації призначений для власного ПК у довіреній мережі. HTTP працює лише в debug-конфігурації Android.
++- Для нового аналізу потрібні backend та доступ до PDF. Історія текстових результатів доступна без них, самі PDF не кешуються на телефоні.
++- Екран запиту ще поєднує UI і HTTP. Вихід з екрана не скасовує запит; успішний результат записується фоновим worker, поки процес живий. Після force-stop незавершений запит не відновлюється.
++- Історія поки завантажується цілком, без пагінації та пошуку. Міграція старих JSON-карток не реалізована. Видалення даних застосунку видаляє і базу.
++- Новий модуль історії перевіряє схему відповіді; перевірка довіри до джерела чи правильності AI потребує людини.
++- Набір тестів не доводить точність AI на всіх даташитах і не замінює перевірку на Pixel 8.
+diff --git a/docs/kb/PROJECT.md b/docs/kb/PROJECT.md
+index 17c3a50..d44f60f 100644
+--- a/docs/kb/PROJECT.md
++++ b/docs/kb/PROJECT.md
+@@ -11,7 +11,7 @@ Ohmlette — Android-інструменти електронного інжен
+ | Даташити | URL або локальний PDF + артикул → HTTP → Python backend → тип компонента та текстові докази |
+ | Стан запиту | Завантаження, картка або повідомлення про помилку |
+ | Перевірка backend | Кнопка GET /health, повідомлення доступності/помилки, скидання статусу при зміні адреси |
+-| Збереження | JSON поточної картки у внутрішні файли Android; адреса backend у SharedPreferences |
++| Збереження | Автоматична SQLite-історія валідних результатів, власні деталі, дата, окремі повтори, підтвердження видалення; адреса backend у SharedPreferences |
+ 
+ Перерахунок одиниць не є парсером арифметичних виразів. Відхилення стандартного номіналу не є допуском фізичного резистора.
+ 
+@@ -27,7 +27,7 @@ Ohmlette — Android-інструменти електронного інжен
+ - Арифметичний калькулятор, резисторні мережі, автопідбір до шести резисторів, допуски, RC-фільтри та решта функціонального чекліста.
+ - Локальна LLM на телефоні, менеджер завантажуваних моделей, OCR і чат до PDF.
+ - Структуровані параметри min/typ/max та їх умови: `parameters` у відповіді зараз порожній.
+-- Бібліотека збережених карток, повноцінна історія та офлайн-копія PDF на телефоні.
++- Пошук/пагінація історії, черга незавершених запитів та офлайн-копія PDF на телефоні.
+ 
+ ## Рішення, які слід зберігати
+ 
+diff --git a/docs/kb/README.md b/docs/kb/README.md
+index e1820e1..157e31b 100644
+--- a/docs/kb/README.md
++++ b/docs/kb/README.md
+@@ -1,6 +1,6 @@
+ # Knowledge Base Ohmlette
+ 
+-Початкова база знань для лабораторної №3. Перевірено за кодом 17.11.2026. Вона описує поточний MVP; після змін коду відповідні розділи потрібно оновлювати.
++База знань Ohmlette. Оновлено за кодом 24.11.2026: лабораторна №4 додає локальну історію даташитів. Після змін коду відповідні розділи потрібно оновлювати.
+ 
+ Порядок читання:
+ 
+@@ -9,6 +9,9 @@
+ 3. [API.md](API.md) — HTTP-контракт.
+ 4. [AI.md](AI.md) — реальний AI-компонент.
+ 5. [TESTING.md](TESTING.md) — запуск і перевірки.
++6. [REQUIREMENTS.md](REQUIREMENTS.md) — актуальні вимоги.
++7. [DECISIONS.md](DECISIONS.md) — рішення щодо зберігання.
++8. [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) — межі реалізації.
+ 
+ Джерело істини щодо поведінки — код, щодо вимог — завдання й погоджені рішення користувача. При розбіжності KB з кодом її потрібно зафіксувати, а не дописувати вигадану реалізацію.
+ 
+diff --git a/docs/kb/REQUIREMENTS.md b/docs/kb/REQUIREMENTS.md
+new file mode 100644
+index 0000000..3d4e862
+--- /dev/null
++++ b/docs/kb/REQUIREMENTS.md
+@@ -0,0 +1,9 @@
++# Поточні вимоги
++
++Android 8.0+, основна платформа — телефон. Перерахунок префіксів і пошук E12/E24/E96 працюють без backend. Даташити: точний артикул + HTTPS URL або локальний PDF → HTTP backend на ПК → класифікація → неперевірена картка з фрагментами й сторінками.
++
++№3: користувач може перевірити GET /health; видно успіх, завантаження або помилку.
++
++№4: повна валідна відповідь автоматично додається в локальну історію. Повтори не замінюють записи. Список відсортований новішими зверху, має порожній стан, завантаження й помилку з повтором. Деталі показують власні вхідні дані, результат і дату. Записи переживають force-stop. Видалення одного запису — з підтвердженням. Помилки та неповні відповіді не зберігаються як готові.
++
++Контракт backend та модель №2 не змінюються. Повна специфікація й критерії приймання: [SPEC](../lab4/SPEC.md).
+diff --git a/docs/kb/TESTING.md b/docs/kb/TESTING.md
+index 6752c16..15b4f2c 100644
+--- a/docs/kb/TESTING.md
++++ b/docs/kb/TESTING.md
+@@ -60,3 +60,15 @@ python -m venv .venv
+ Під час початкового аудиту Git checkout не було; згодом папку підключено до origin/main репозиторію Ohmlette. Перед наступною функцією перевірити git status, отримати актуальний базовий стан і переглядати git diff. Не запускати git init у домашній папці та не робити force-push.
+ 
+ У №3 реалізовано кнопку перевірки backend і проведено експеримент без KB/з KB (docs/lab3/EXPERIMENT.md). Додано 5 BackendHealthClientTest: читання відповіді з нормалізацією адреси, HTTP-помилка, завеликий body, некоректна адреса та недоступний сервер. Разом із EngineeringTest — 11 JVM-тестів. Семантична перевірка JSON status=ok знаходиться у Compose-екрані й цими JVM-тестами не покрита; UI перевіряється окремо. Результати запусків і ручних перевірок — docs/lab3/VALIDATION.md.
++
++## Історія №4
++
++Зібрати `:app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest`, установити обидва APK на тестовий Android. Власний framework Instrumentation не потребує додаткового test runner:
++
++```powershell
++adb shell am instrument -w ua.chyzhevskyi.ohmlette.test/ua.chyzhevskyi.ohmlette.history.HistoryInstrumentation
++```
++
++10 тестів використовують окрему SQLite-базу з випадковим іменем: порожній стан, різні входи/власні результати, повтори, очищення URL, перевідкриття, неповний JSON, чужий артикул, некоректна сторінка, видалення, завершений результат unknown. Робочу базу вони не очищають. JVM-стаби Android не підходять для цієї перевірки.
++
++UI-сценарії у HistoryUiHarness: `-e mode ui-create` (тільки свіжа тестова база), `ui-restart`, `ui-verify-delete`. Між ними виконати `adb shell am force-stop ua.chyzhevskyi.ohmlette`. Вони створюють три контрольні картки, перевіряють перезапуск/скасування/видалення/мережеву помилку та зберігають справжні скріншоти в external files `lab4-tests`. Не запускати ui-create поверх власної історії користувача: очікується порожній стан. Backend має працювати на ПК:8000, adb reverse — налаштований. Підсумки й конкретні обмеження прогону — docs/lab4/VALIDATION.md.

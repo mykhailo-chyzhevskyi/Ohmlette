@@ -1,0 +1,97 @@
+\documentclass[14pt,a4paper]{extarticle}
+\pagestyle{empty}
+\usepackage{fontspec,polyglossia}
+\setmainlanguage{ukrainian}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}\newfontfamily\ukrainianfont{Times New Roman}}{\setmainfont{Libertinus Serif}\newfontfamily\ukrainianfont{Libertinus Serif}}
+\IfFontExistsTF{Courier New}{\setmonofont{Courier New}\newfontfamily\ukrainianfonttt{Courier New}}{\setmonofont{DejaVu Sans Mono}\newfontfamily\ukrainianfonttt{DejaVu Sans Mono}}
+\usepackage[top=20mm,bottom=20mm,left=25mm,right=15mm]{geometry}
+\usepackage{setspace,indentfirst,graphicx,float,caption,titlesec,array,tabularx}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\captionsetup{font=it,justification=centering}
+\titleformat{\section}{\normalfont\normalsize\bfseries\centering}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0.7\baselineskip}{0.3\baselineskip}
+\graphicspath{{images/}}
+\newcommand{\shot}[2]{\begin{minipage}[t]{0.47\textwidth}\centering\includegraphics[width=\linewidth,height=17cm,keepaspectratio]{#1}\caption{#2}\end{minipage}}
+\begin{document}
+\begin{titlepage}
+\begin{center}
+Міністерство освіти і науки України
+
+Національний університет «Львівська політехніка»
+
+\vspace{0.7cm}
+\includegraphics[height=7cm]{logo.png}
+
+\vspace{0.8cm}
+\textbf{Звіт до лабораторної роботи №4}
+
+з дисципліни
+
+«Програмування мобільних додатків»
+
+на тему
+
+«Локальні дані мобільного застосунку»
+\vspace{1cm}
+\end{center}
+\begin{flushright}
+Виконав:\\студент групи АП-41\\Чижевський М. М.\\[0.7cm]
+Прийняв:\\доц. каф. ІКТ, докт. ф.\\Андрущак В. С.
+\end{flushright}
+\vfill
+\begin{center}Львів 2026\end{center}
+\end{titlepage}
+
+\section*{Мета роботи}
+Додати до Ohmlette локальну історію запитів і перевірити її після перезапуску застосунку.
+
+\section*{Хід роботи}
+Я описав вимоги у \texttt{docs/lab4/SPEC.md} і вибрав SQLiteOpenHelper для однієї таблиці. SQL виніс у HistoryDao, роботу із записами — у HistoryRepository, стан екрана — у HistoryViewModel. База працює у фоновому потоці.
+
+Після перевірки відповіді програма додає запис: UUID, дату, артикул, опис джерела, результат і статус «готово». Повтор створює окремий запис. Помилки та неповні відповіді не зберігаються.
+
+В історії нові записи показуються зверху. Деталі містять власні вхідні дані та результат. Видалення потрібно підтвердити. Текст доступний офлайн; PDF-байти, URI файла й технічні помилки не зберігаються. Із URL прибираються токени. AI-дані залишаються неперевіреними.
+
+\section*{Перевірка}
+На емуляторі Medium Phone API 37.0 я створив картки BZX84C2V4LT1G і BZX84C2V7LT1G з даташита onsemi та повторив другий запит. Потім закрив процес через force-stop і знову відкрив застосунок.
+
+\begin{center}
+\small\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{5cm}|X|}
+\hline
+\textbf{Перевірка} & \textbf{Очікуваний і отриманий результат}\\ \hline
+Повтор запиту & Окремий третій запис\\ \hline
+Force-stop і запуск & Усі три записи збережені\\ \hline
+Скасування видалення & Запис залишився\\ \hline
+Видалення і перезапуск & Залишилися два записи\\ \hline
+Недоступний backend & Помилка; кількість не змінилася\\ \hline
+\end{tabularx}
+\end{center}
+
+APK зібрався. Пройшли 11 JVM-тестів, 10 Android-тестів історії, 4 тести backend та HTTP-перевірка з реальним PDF. Backend і AI-класифікатор не змінював.
+
+\section*{Висновок}
+Я додав постійне зберігання карток, їх перегляд і видалення. Після перезапуску дані залишилися, а створення картки та перевірка backend продовжили працювати.
+
+\clearpage
+\section*{Історія результатів}
+\begin{figure}[H]\centering
+\shot{s1_lab4.png}{Порожня історія}\hfill
+\shot{s2_lab4.png}{Два різні запити та повтор}
+\end{figure}
+
+\clearpage
+\section*{Дані після перезапуску}
+\begin{figure}[H]\centering
+\shot{s3_lab4.png}{Деталі власного запису}\hfill
+\shot{s4_lab4.png}{Історія після force-stop}
+\end{figure}
+
+\clearpage
+\section*{Видалення та помилка}
+\begin{figure}[H]\centering
+\shot{s5_lab4.png}{Підтвердження видалення}\hfill
+\shot{s7_lab4.png}{Недоступний backend}
+\end{figure}
+\end{document}
