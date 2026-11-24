@@ -449,6 +449,9 @@ package ua.chyzhevskyi.ohmlette.datasheets
 import java.net.HttpURLConnection
 import java.net.URI
 
+class HealthHttpException(val code: Int) : Exception("Backend повернув HTTP $code")
+class HealthResponseException : Exception("Некоректна відповідь backend")
+
 /** A small HTTP probe independent of Android UI. */
 class BackendHealthClient {
     fun check(endpoint: String): String {
@@ -461,7 +464,7 @@ class BackendHealthClient {
             connection.readTimeout = 5000
             connection.instanceFollowRedirects = false
             val code = connection.responseCode
-            require(code == 200) { "Backend повернув HTTP $code" }
+            if(code != 200) throw HealthHttpException(code)
             val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val buffer = CharArray(4097)
                 var size = 0
@@ -470,7 +473,7 @@ class BackendHealthClient {
                     if(read < 0) break
                     size += read
                 }
-                require(size <= 4096) { "Завелика відповідь backend" }
+                if(size > 4096) throw HealthResponseException()
                 String(buffer, 0, size)
             }
             return text
@@ -632,6 +635,110 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
             for(i in 0 until limitations.length()) Text(limitations.getString(i), style = MaterialTheme.typography.bodySmall)
             Text("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.", style = MaterialTheme.typography.bodySmall)
         } }
+    }
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/data/FakeHealthRepository.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health.data
+
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+
+/** Explicit deterministic fake; the production composition root selects Real. */
+class FakeHealthRepository(var result: HealthResult = HealthResult.Success(ServerHealth("fake-model"))) : HealthRepository {
+    val calls=mutableListOf<String>()
+    override fun check(endpoint: String): HealthResult { calls += endpoint; return result }
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/data/HealthMapper.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health.data
+
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+
+data class HealthDto(val status: String?, val ai: String?)
+object HealthMapper {
+    fun map(dto: HealthDto): HealthResult = if(dto.status == "ok")
+        HealthResult.Success(ServerHealth(dto.ai ?: "status: ok"))
+    else HealthResult.Failure(HealthFailure.InvalidResponse)
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/data/RealHealthRepository.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health.data
+
+import org.json.JSONObject
+import ua.chyzhevskyi.ohmlette.datasheets.BackendHealthClient
+import ua.chyzhevskyi.ohmlette.datasheets.HealthHttpException
+import ua.chyzhevskyi.ohmlette.datasheets.HealthResponseException
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+import java.io.IOException
+import java.net.SocketTimeoutException
+
+object HealthJson {
+    fun decode(body: String): HealthDto {
+        val json=JSONObject(body)
+        val status=json.opt("status") as? String
+        val ai=if(json.has("ai")) json.get("ai") as? String
+            ?: throw HealthResponseException() else null
+        return HealthDto(status,ai)
+    }
+}
+
+class RealHealthRepository(
+    private val fetch: (String) -> String = BackendHealthClient()::check,
+    private val decode: (String) -> HealthDto = HealthJson::decode
+) : HealthRepository {
+    override fun check(endpoint: String): HealthResult = try {
+        val body=fetch(endpoint)
+        val dto=try { decode(body) } catch(_: Exception) { throw HealthResponseException() }
+        HealthMapper.map(dto)
+    } catch(error: Exception) { HealthResult.Failure(category(error)) }
+
+    companion object {
+        fun category(error: Exception) = when(error) {
+            is SocketTimeoutException -> HealthFailure.Timeout
+            is HealthHttpException -> HealthFailure.Server
+            is HealthResponseException -> HealthFailure.InvalidResponse
+            is IOException -> HealthFailure.Network
+            else -> HealthFailure.Unexpected
+        }
+    }
+}
+```
+
+### app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/domain/Health.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette.datasheets.health.domain
+
+import java.net.URI
+
+data class ServerHealth(val model: String)
+enum class HealthFailure { InvalidInput, Network, Timeout, Server, InvalidResponse, Unexpected }
+sealed interface HealthResult {
+    data class Success(val health: ServerHealth) : HealthResult
+    data class Failure(val reason: HealthFailure) : HealthResult
+}
+fun interface HealthRepository { fun check(endpoint: String): HealthResult }
+
+class CheckHealth(private val repository: HealthRepository) {
+    operator fun invoke(endpoint: String): HealthResult {
+        val normalized = endpoint.trim().trimEnd('/')
+        val valid = runCatching {
+            val uri=URI(normalized)
+            uri.scheme in listOf("http","https") && !uri.host.isNullOrBlank() &&
+                uri.userInfo == null && uri.query == null && uri.fragment == null && uri.port in -1..65535
+        }.getOrDefault(false)
+        if(!valid) return HealthResult.Failure(HealthFailure.InvalidInput)
+        return try { repository.check(normalized) }
+        catch(_: Exception) { HealthResult.Failure(HealthFailure.Unexpected) }
     }
 }
 ```
@@ -968,6 +1075,62 @@ class EngineeringTest {
     @Test fun canonicalE96Nominal() { assertEquals(4990.0, Engineering.nearest(4990.0, 96).first().resistance, 1e-9) }
     @Test fun rejectsInvalidResistance() { assertTrue(runCatching { Engineering.nearest(-1.0, 24) }.isFailure) }
     @Test fun rejectsOverflow() { assertTrue(runCatching { Engineering.parse("1e999") }.isFailure) }
+}
+```
+
+### app/src/test/java/ua/chyzhevskyi/ohmlette/HealthDomainTest.kt
+
+```kotlin
+package ua.chyzhevskyi.ohmlette
+
+import org.junit.Assert.*
+import org.junit.Test
+import ua.chyzhevskyi.ohmlette.datasheets.health.domain.*
+import ua.chyzhevskyi.ohmlette.datasheets.health.data.*
+import ua.chyzhevskyi.ohmlette.datasheets.*
+import java.io.IOException
+import java.net.SocketTimeoutException
+
+class HealthDomainTest {
+    @Test fun mapsApiToDomain() {
+        assertEquals(HealthResult.Success(ServerHealth("bayes")),HealthMapper.map(HealthDto("ok","bayes")))
+    }
+    @Test fun missingAiKeepsFallback() {
+        assertEquals(HealthResult.Success(ServerHealth("status: ok")),HealthMapper.map(HealthDto("ok",null)))
+    }
+    @Test fun rejectsMissingOrWrongStatus() {
+        for(status in listOf(null,"down","OK")) assertEquals(HealthResult.Failure(HealthFailure.InvalidResponse),HealthMapper.map(HealthDto(status,null)))
+    }
+    @Test fun validatesBeforeCallingDependency() {
+        val fake=FakeHealthRepository(); val use=CheckHealth(fake)
+        for(url in listOf("", "file:///a", "http://", "http://user:secret@localhost", "http://localhost?token=secret", "http://localhost#x"))
+            assertEquals(HealthResult.Failure(HealthFailure.InvalidInput),use(url))
+        assertTrue(fake.calls.isEmpty())
+    }
+    @Test fun normalizesEndpoint() {
+        val fake=FakeHealthRepository();CheckHealth(fake)("  http://localhost:8000/  ")
+        assertEquals(listOf("http://localhost:8000"),fake.calls)
+    }
+    @Test fun fakeCanFailWithoutNetwork() {
+        val fake=FakeHealthRepository(HealthResult.Failure(HealthFailure.Network))
+        assertEquals(fake.result,CheckHealth(fake)("http://localhost:8000"))
+    }
+    @Test fun mapsTechnicalErrorsWithoutTheirMessages() {
+        val cases=listOf(SocketTimeoutException("secret") to HealthFailure.Timeout, IOException("secret") to HealthFailure.Network,
+            HealthHttpException(503) to HealthFailure.Server, HealthResponseException() to HealthFailure.InvalidResponse,
+            IllegalStateException("secret") to HealthFailure.Unexpected)
+        for((error,expected) in cases) {
+            val repository=RealHealthRepository(fetch={throw error},decode={error("must not decode")})
+            assertEquals(HealthResult.Failure(expected),repository.check("unused"))
+        }
+    }
+    @Test fun malformedBodyBecomesInvalidResponse() {
+        val repo=RealHealthRepository(fetch={"broken"},decode={throw IllegalArgumentException("JSON")})
+        assertEquals(HealthResult.Failure(HealthFailure.InvalidResponse),repo.check("unused"))
+    }
+    @Test fun unexpectedRepositoryExceptionIsControlled() {
+        assertEquals(HealthResult.Failure(HealthFailure.Unexpected),CheckHealth(HealthRepository {error("secret")})("http://localhost"))
+    }
 }
 ```
 

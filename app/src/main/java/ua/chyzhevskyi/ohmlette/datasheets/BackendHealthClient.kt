@@ -3,6 +3,9 @@ package ua.chyzhevskyi.ohmlette.datasheets
 import java.net.HttpURLConnection
 import java.net.URI
 
+class HealthHttpException(val code: Int) : Exception("Backend повернув HTTP $code")
+class HealthResponseException : Exception("Некоректна відповідь backend")
+
 /** A small HTTP probe independent of Android UI. */
 class BackendHealthClient {
     fun check(endpoint: String): String {
@@ -15,7 +18,7 @@ class BackendHealthClient {
             connection.readTimeout = 5000
             connection.instanceFollowRedirects = false
             val code = connection.responseCode
-            require(code == 200) { "Backend повернув HTTP $code" }
+            if(code != 200) throw HealthHttpException(code)
             val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val buffer = CharArray(4097)
                 var size = 0
@@ -24,7 +27,7 @@ class BackendHealthClient {
                     if(read < 0) break
                     size += read
                 }
-                require(size <= 4096) { "Завелика відповідь backend" }
+                if(size > 4096) throw HealthResponseException()
                 String(buffer, 0, size)
             }
             return text
