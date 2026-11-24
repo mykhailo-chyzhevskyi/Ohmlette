@@ -16,12 +16,16 @@ class HistoryUiHarness(private val test: Instrumentation) {
         if(root == null) return emptyList()
         return buildList { add(root); for(i in 0 until root.childCount) addAll(nodes(root.getChild(i))) }
     }
-    private fun find(text: String) = nodes().firstOrNull { it.text?.toString() == text }
-    private fun await(text: String, timeout: Long = 15000) {
+    private fun find(text: String) = nodes().firstOrNull { it.text?.toString()?.lines()?.contains(text) == true }
+    private fun await(text: String, timeout: Long = 60000) {
         val end = SystemClock.uptimeMillis() + timeout
+        var forward = true
         while(SystemClock.uptimeMillis() < end) {
             if(find(text) != null) return
-            SystemClock.sleep(150)
+            if(text != "Wait" && find("Wait") != null) tap("Wait")
+            val scroll = nodes().firstOrNull { it.isScrollable }
+            if(scroll != null && !scroll.performAction(if(forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) forward = !forward
+            SystemClock.sleep(500)
         }
         error("Missing '$text': " + nodes().mapNotNull { it.text }.joinToString(" | "))
     }
@@ -35,8 +39,14 @@ class HistoryUiHarness(private val test: Instrumentation) {
         SystemClock.sleep(400)
     }
     private fun setField(index: Int, value: String) {
-        val fields = nodes().filter { it.className?.toString() == "android.widget.EditText" }
-        check(fields.size > index) { "Fields: ${fields.map { it.text }}" }
+        var fields = nodes().filter { it.isEditable }
+        val end = SystemClock.uptimeMillis()+60000
+        while(fields.size <= index && SystemClock.uptimeMillis()<end) {
+            nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+            SystemClock.sleep(200)
+            fields = nodes().filter { it.isEditable }
+        }
+        check(fields.size > index) { "Fields: ${nodes().map { "${it.className}: ${it.text}" }}" }
         fields[index].performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
         check(fields[index].performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
@@ -49,20 +59,27 @@ class HistoryUiHarness(private val test: Instrumentation) {
         File(out, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
-    private fun home() { if(find("← Інструменти") != null) tap("← Інструменти") }
+    private fun home() { tap("← Інструменти") }
     fun run(mode: String): String {
         val intent = test.targetContext.packageManager.getLaunchIntentForPackage(test.targetContext.packageName)!!
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         test.startActivitySync(intent)
+        // A slow emulator can leave a system ANR dialog over the application.
+        // Wait for the system process rather than recording the dialog as app UI.
+        find("Wait")?.let { tap("Wait") }
         await("Ohmlette")
         if(mode == "ui-dump") return nodes().joinToString("\n") { "${it.className}: ${it.text}" }
-        if(mode == "ui-create") {
-            tap("04 / Історія")
-            await("Історія порожня. Створіть картку даташита — успішний результат збережеться автоматично.")
-            snap("s1_lab4")
-            home(); tap("03 / Даташити")
+        if(mode == "ui-create" || mode == "ui-continue") {
+            if(mode == "ui-create") {
+                tap("04 / Історія")
+                await("Історія порожня. Створіть картку даташита — успішний результат збережеться автоматично.")
+                snap("s1_lab4")
+                home()
+            }
+            tap("03 / Даташити")
             setField(0, "http://127.0.0.1:8000")
-            for(part in listOf("BZX84C2V4LT1G", "BZX84C2V7LT1G", "BZX84C2V7LT1G")) {
+            val parts = if(mode == "ui-create") listOf("BZX84C2V4LT1G", "BZX84C2V7LT1G", "BZX84C2V7LT1G") else listOf("BZX84C2V7LT1G", "BZX84C2V7LT1G")
+            for(part in parts) {
                 setField(1, part)
                 tap("Створити картку")
                 await("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.", 90000)
