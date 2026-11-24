@@ -60,3 +60,15 @@ python -m venv .venv
 Під час початкового аудиту Git checkout не було; згодом папку підключено до origin/main репозиторію Ohmlette. Перед наступною функцією перевірити git status, отримати актуальний базовий стан і переглядати git diff. Не запускати git init у домашній папці та не робити force-push.
 
 У №3 реалізовано кнопку перевірки backend і проведено експеримент без KB/з KB (docs/lab3/EXPERIMENT.md). Додано 5 BackendHealthClientTest: читання відповіді з нормалізацією адреси, HTTP-помилка, завеликий body, некоректна адреса та недоступний сервер. Разом із EngineeringTest — 11 JVM-тестів. Семантична перевірка JSON status=ok знаходиться у Compose-екрані й цими JVM-тестами не покрита; UI перевіряється окремо. Результати запусків і ручних перевірок — docs/lab3/VALIDATION.md.
+
+## Історія №4
+
+Зібрати `:app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest`, установити обидва APK на тестовий Android. Власний framework Instrumentation не потребує додаткового test runner:
+
+```powershell
+adb shell am instrument -w ua.chyzhevskyi.ohmlette.test/ua.chyzhevskyi.ohmlette.history.HistoryInstrumentation
+```
+
+10 тестів використовують окрему SQLite-базу з випадковим іменем: порожній стан, різні входи/власні результати, повтори, очищення URL, перевідкриття, неповний JSON, чужий артикул, некоректна сторінка, видалення, завершений результат unknown. Робочу базу вони не очищають. JVM-стаби Android не підходять для цієї перевірки.
+
+UI-сценарії у HistoryUiHarness: `-e mode ui-create` (тільки свіжа тестова база), `ui-restart`, `ui-verify-delete`. Між ними виконати `adb shell am force-stop ua.chyzhevskyi.ohmlette`. Вони створюють три контрольні картки, перевіряють перезапуск/скасування/видалення/мережеву помилку та зберігають справжні скріншоти в external files `lab4-tests`. Не запускати ui-create поверх власної історії користувача: очікується порожній стан. Backend має працювати на ПК:8000, adb reverse — налаштований. Підсумки й конкретні обмеження прогону — docs/lab4/VALIDATION.md.

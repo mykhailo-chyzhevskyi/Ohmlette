@@ -19,6 +19,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
+import ua.chyzhevskyi.ohmlette.history.CardValidator
 
 private val requests = Executors.newSingleThreadExecutor()
 private val main = Handler(Looper.getMainLooper())
@@ -55,11 +57,12 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
         val body = (if(code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() } ?: error("Порожня відповідь")
         val result = JSONObject(body)
         require(code in 200..299) { result.optString("error", "Помилка HTTP $code") }
+        CardValidator.validate(result, part)
         return result
     } finally { connection.disconnect() }
 }
 
-@Composable fun DatasheetScreen() {
+@Composable fun DatasheetScreen(history: HistoryViewModel) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("backend", Context.MODE_PRIVATE) }
     var endpoint by rememberSaveable { mutableStateOf(prefs.getString("url", "http://10.0.2.2:8000")!!) }
@@ -70,7 +73,6 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     var error by remember { mutableStateOf<String?>(null) }
     var card by remember { mutableStateOf<JSONObject?>(null) }
     var cardEndpoint by remember { mutableStateOf("") }
-    var saved by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var healthMessage by remember { mutableStateOf<String?>(null) }
     var healthFailed by remember { mutableStateOf(false) }
@@ -107,11 +109,15 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     OutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text(if(file == null) "Обрати PDF на телефоні" else "Обрано PDF · змінити") }
     if(file != null) TextButton(onClick = { file = null }, enabled = !busy) { Text("Використати посилання замість файла") }
     Button(onClick = {
-        busy = true; error = null; card = null; saved = false
+        busy = true; error = null; card = null
         val address = endpoint; val number = part; val source = link; val chosen = file
         prefs.edit().putString("url", address).apply()
         requests.execute {
-            val outcome = runCatching { createCard(address, number, source, chosen, context.applicationContext) }
+            val outcome = runCatching {
+                createCard(address, number, source, chosen, context.applicationContext).also { result ->
+                    history.recordSuccess(number, chosen != null, source, result)
+                }
+            }
             main.post {
                 if(alive) {
                     busy = false
@@ -140,12 +146,7 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
             }
             val limitations = result.getJSONArray("limitations")
             for(i in 0 until limitations.length()) Text(limitations.getString(i), style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = {
-                runCatching {
-                    val dir = java.io.File(context.filesDir, "cards").apply { mkdirs() }
-                    java.io.File(dir, result.getString("documentId") + "-" + result.getString("partNumber").hashCode() + ".json").writeText(result.toString(2))
-                }.onSuccess { saved = true }.onFailure { error = "Не вдалося зберегти картку" }
-            }) { Text(if(saved) "Картку збережено на телефоні" else "Зберегти картку") }
+            Text("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.", style = MaterialTheme.typography.bodySmall)
         } }
     }
 }

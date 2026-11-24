@@ -14,19 +14,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ua.chyzhevskyi.ohmlette.datasheets.DatasheetScreen
+import ua.chyzhevskyi.ohmlette.history.HistoryScreen
+import ua.chyzhevskyi.ohmlette.history.HistoryViewModel
+import androidx.lifecycle.ViewModelProvider
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val history = ViewModelProvider(this)[HistoryViewModel::class.java]
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF006B58), background = Color(0xFFF7F9F5))) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette() }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ohmlette(history) }
             }
         }
     }
 }
 
-@Composable private fun Ohmlette() {
+@Composable private fun Ohmlette(history: HistoryViewModel) {
     var screen by rememberSaveable { mutableStateOf("home") }
     BackHandler(screen != "home") { screen = "home" }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -38,11 +42,13 @@ class MainActivity : ComponentActivity() {
                 Tool("01 / Одиниці", "Перерахунок інженерних префіксів", { screen = "units" })
                 Tool("02 / Номінали", "Найближчі резистори E12 · E24 · E96", { screen = "resistors" })
                 Tool("03 / Даташити", "PDF → AI-класифікація → чернетка картки", { screen = "datasheets" })
+                Tool("04 / Історія", "Попередні запити та результати офлайн", { screen = "history" })
                 Text("Далі: резисторні мережі, допуски та RC-фільтри.", style = MaterialTheme.typography.bodyMedium)
             }
             "units" -> Units()
             "resistors" -> Resistors()
-            "datasheets" -> DatasheetScreen()
+            "datasheets" -> DatasheetScreen(history)
+            "history" -> HistoryScreen(history)
         }
     }
 }

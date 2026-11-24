@@ -1,0 +1,40 @@
+package ua.chyzhevskyi.ohmlette.history
+
+import org.json.JSONObject
+import java.net.URI
+
+object CardValidator {
+    fun validate(card: JSONObject, expectedPart: String) {
+        require(card.getInt("schemaVersion") == 1) { "Непідтримувана версія картки" }
+        require(card.getString("partNumber").equals(expectedPart.trim(), true)) { "Артикул відповіді не збігається із запитом" }
+        require(card.getString("status") == "unverified") { "Некоректний статус картки" }
+        require(card.getString("documentId").matches(Regex("[a-f0-9]{64}"))) { "Некоректний документ" }
+        val pages = card.getInt("pageCount")
+        require(pages in 1..100 && card.getString("summary").isNotBlank()) { "Неповна картка" }
+        val classification = card.getJSONObject("classification")
+        require(classification.getString("type") in setOf("diode", "resistor", "capacitor", "inductor", "unknown"))
+        require(classification.getString("label").isNotBlank() && classification.getString("method").isNotBlank())
+        require(classification.get("unverified") is Boolean && classification.getBoolean("unverified"))
+        val evidence = card.getJSONArray("evidence")
+        require(evidence.length() <= 12)
+        require(card.get("partFound") is Boolean)
+        require(card.getBoolean("partFound") == (evidence.length() > 0))
+        for (i in 0 until evidence.length()) {
+            val item = evidence.getJSONObject(i)
+            require(item.getInt("page") in 1..pages && item.getString("quote").isNotBlank())
+            require(item.getString("status") == "unverified")
+        }
+        card.getJSONArray("parameters")
+        val limitations = card.getJSONArray("limitations")
+        for (i in 0 until limitations.length()) require(limitations.get(i) is String)
+    }
+
+    fun sourceSummary(isFile: Boolean, source: String): String {
+        if (isFile) return "PDF-файл"
+        return runCatching {
+            val uri = URI(source.trim())
+            require(uri.scheme == "https" && !uri.host.isNullOrBlank())
+            URI(uri.scheme, null, uri.host, uri.port, uri.path, null, null).toString()
+        }.getOrDefault("PDF за посиланням")
+    }
+}
