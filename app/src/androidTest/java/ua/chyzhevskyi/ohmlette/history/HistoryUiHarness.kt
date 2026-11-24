@@ -69,6 +69,25 @@ class HistoryUiHarness(private val test: Instrumentation) {
         find("Wait")?.let { tap("Wait") }
         await("Ohmlette")
         if(mode == "ui-dump") return nodes().joinToString("\n") { "${it.className}: ${it.text}" }
+        if(mode == "ui-lab5-baseline" || mode == "ui-lab5") {
+            tap("03 / Даташити"); setField(0, "http://127.0.0.1:8000")
+            tap("Перевірити backend"); await("Backend доступний · multinomial-naive-bayes-v1")
+            snap(if(mode == "ui-lab5-baseline") "b1_lab5" else "s1_lab5")
+            setField(0, "http://127.0.0.1:8001"); tap("Перевірити backend")
+            val end=SystemClock.uptimeMillis()+20000
+            while(SystemClock.uptimeMillis()<end && !nodes().any { it.text?.toString()?.startsWith("Backend недоступний") == true }) SystemClock.sleep(200)
+            check(nodes().any { it.text?.toString()?.startsWith("Backend недоступний") == true })
+            snap(if(mode == "ui-lab5-baseline") "b2_lab5" else "s2_lab5")
+            if(mode == "ui-lab5") { tap("Повторити перевірку"); await("Backend недоступний: немає з’єднання. Перевірте адресу та запуск сервера.") }
+            setField(0, "http://127.0.0.1:8000"); tap("Перевірити backend")
+            await("Backend доступний · multinomial-naive-bayes-v1")
+            if(mode == "ui-lab5") {
+                tap("Створити картку")
+                await("Запит завершено й автоматично збережено в історії. AI-дані залишаються неперевіреними.",90000)
+                snap("s3_lab5"); home(); tap("04 / Історія"); await("Записів: 3 · новіші зверху"); snap("s4_lab5")
+            }
+            return "PASS $mode: health success/error, reset and recovery" + if(mode == "ui-lab5") "; retry, POST card and SQLite regression" else " (production unchanged)"
+        }
         if(mode == "ui-create" || mode == "ui-continue") {
             if(mode == "ui-create") {
                 tap("04 / Історія")
