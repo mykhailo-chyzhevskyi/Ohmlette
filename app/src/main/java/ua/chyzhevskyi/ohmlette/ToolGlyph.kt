@@ -43,6 +43,21 @@ import androidx.compose.ui.graphics.drawscope.scale
                 "capacitor","caps"->{line(3f,20f,16f,20f);line(16f,8f,16f,32f);line(24f,8f,24f,32f);line(24f,20f,37f,20f)}
                 "resistor","resistors"->{line(2f,20f,10f,20f);drawRect(color,Offset(10f,13f),Size(20f,14f),style=Stroke(2f));line(30f,20f,38f,20f);line(16f,13f,16f,27f);line(24f,13f,24f,27f)}
                 "inductor"->{line(2f,24f,7f,24f);val p=Path().apply {moveTo(7f,24f);repeat(4) {i->val x=7f+i*6.5f;cubicTo(x-1f,7f,x+7.5f,7f,x+6.5f,24f)}};drawPath(p,color,style=Stroke(2f));line(33f,24f,38f,24f)}
+                "mosfet"->{
+                    // Generic insulated gate: no channel polarity or package is inferred.
+                    line(3f,20f,14f,20f);line(14f,10f,14f,30f)
+                    for(y in listOf(10f,18f,26f)) line(22f,y,22f,y+5f)
+                    line(22f,10f,29f,10f);line(29f,10f,29f,4f);line(29f,4f,37f,4f)
+                    line(22f,31f,29f,31f);line(29f,31f,29f,36f);line(29f,36f,37f,36f)
+                    line(22f,20f,29f,20f);line(29f,20f,29f,31f)
+                }
+                "ic"->{
+                    drawRect(color,Offset(9f,8f),Size(22f,24f),style=Stroke(2f))
+                    for(y in listOf(12f,20f,28f)) {line(2f,y,9f,y);line(31f,y,38f,y)}
+                    for(x in listOf(14f,26f)) {line(x,2f,x,8f);line(x,32f,x,38f)}
+                    drawCircle(color,1.8f,Offset(14f,13f))
+                    line(16f,20f,24f,20f);line(16f,25f,24f,25f)
+                }
                 "diode"->{line(2f,20f,11f,20f);drawPath(Path().apply {moveTo(11f,9f);lineTo(27f,20f);lineTo(11f,31f);close()},color,style=Stroke(2f));line(28f,9f,28f,31f);line(28f,20f,38f,20f)}
                 "rc"->{line(4f,34f,4f,6f);line(4f,34f,37f,34f);drawPath(Path().apply {moveTo(5f,32f);cubicTo(10f,13f,18f,8f,36f,8f)},color,style=Stroke(2f))}
                 "reactance"->{drawPath(Path().apply {moveTo(3f,20f);cubicTo(10f,-1f,13f,-1f,20f,20f);cubicTo(27f,41f,30f,41f,37f,20f)},color,style=Stroke(2f));line(3f,20f,37f,20f)}

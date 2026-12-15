@@ -79,11 +79,15 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     var error by AnalysisSession.error
     var card by AnalysisSession.card
     var savedId by AnalysisSession.savedId
+    var saving by AnalysisSession.saving
+    var selectedParameters by AnalysisSession.selectedParameters
+    var selectedAttributes by AnalysisSession.selectedAttributes
     var force by rememberSaveable {mutableStateOf(previous?.force ?: false)}
     var connectionExpanded by rememberSaveable { mutableStateOf(false) }
     var addressDialog by rememberSaveable {mutableStateOf(false)}
     var addressDraft by rememberSaveable {mutableStateOf("")}
     val editAddress:()->Unit={addressDraft=endpoint;addressDialog=true}
+    var examplesOpen by rememberSaveable {mutableStateOf(false)}
     val checking = health.state is HealthUiState.Loading
     SideEffect {AnalysisSession.draft=AnalysisRequest(endpoint,part,link,fileUri,fileName,useLink,force)}
     LaunchedEffect(endpoint) {health.endpointChanged(endpoint)}
@@ -100,6 +104,33 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
             }
         }
     }
+    if(examplesOpen) DatasheetExamples(onSelect={example->
+        part=example.part;link=example.url;useLink=true;card=null;savedId=null;error=null;examplesOpen=false
+    },onDismiss={examplesOpen=false})
+    val pending=card
+    if(pending!=null && savedId==null) {
+        if(busy) {LinearProgressIndicator(Modifier.fillMaxWidth());Text("Зберігаємо картку…")}
+        error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+        AnalysisSession.request?.let {request->Text(if(request.useLink) CardValidator.sourceSummary(false,request.link) else request.fileName,style=MaterialTheme.typography.bodySmall)}
+        CardSelectionPreview(pending,selectedParameters,selectedAttributes,!busy,{selectedParameters=it},{selectedAttributes=it},onSave={
+            val request=AnalysisSession.request
+            if(request==null) {error="Джерело запиту втрачено. Повторіть аналіз."}
+            else if(AnalysisSession.gate.tryStart()) {
+                val chosenParameters=selectedParameters.toSet()
+                val chosenAttributes=selectedAttributes.toSet()
+                busy=true;saving=true;error=null
+                requests.execute {
+                    val outcome=runCatching {history.recordSuccess(request.part,request.fileUri!=null,request.link,selectedAnalysisCard(pending,chosenParameters,chosenAttributes))}
+                    main.post {
+                        busy=false;saving=false;AnalysisSession.gate.finish()
+                        outcome.onSuccess {id->savedId=id;if(alive) openCard(id)}.onFailure {error="Не вдалося зберегти картку. Вибір залишився — спробуйте ще раз."}
+                    }
+                }
+            }
+        },onDiscard={card=null;savedId=null;error=null;selectedParameters=emptySet();selectedAttributes=emptySet()})
+        return
+    }
+    TextButton(onClick={examplesOpen=true},enabled=!busy,modifier=Modifier.heightIn(min=48.dp)) {Text("Приклади · 10 компонентів")}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
         Column {Text("PDF + артикул → картка з джерелами",style=MaterialTheme.typography.bodyMedium)}
     }
@@ -124,7 +155,7 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     val focus=androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     OutlinedTextField(part,{part=it;card=null;savedId=null;error=null},label={Text("Точний артикул")},placeholder={Text("Наприклад BZX84C2V4LT1G")},supportingText={Text("Вкажіть суфікс: у PDF може бути сімейство.")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Ascii,imeAction=androidx.compose.ui.text.input.ImeAction.Done),keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={focus.clearFocus();keyboard?.hide()}))
-    if(useLink && link=="https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf") Text("Навчальний PDF onsemi. Надсилання — кнопкою «Створити картку».",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+    if(useLink && link=="https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf") Text("Навчальний PDF onsemi. Надсилання — кнопкою «Аналізувати PDF».",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
     Text("PDF надсилається Google Gemini. Звірте дані з PDF.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     HealthPanel(endpoint,busy,health,editAddress)
     if(health.state is HealthUiState.Idle) Text("Сервер ще не перевірено. Перевірте перед аналізом.",style=MaterialTheme.typography.bodySmall)
@@ -133,7 +164,7 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
     disabledReason?.let {Text(it,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     Button(onClick = {
         if(!AnalysisSession.gate.tryStart()) return@Button
-        busy = true; error = null; card = null; savedId=null
+        busy = true; saving=false; error = null; card = null; savedId=null
         val refresh=force
         val address = endpoint; val number = part; val source = link; val chosen = if(useLink) null else file
         AnalysisSession.request=AnalysisRequest(address,number,source,chosen?.toString(),fileName,useLink,refresh)
@@ -141,17 +172,16 @@ private fun createCard(endpoint: String, part: String, link: String, file: Uri?,
         prefs.edit().putString("url", address).apply()
         requests.execute {
             val outcome = runCatching {
-                val result=createCard(address, number, source, chosen, applicationContext,refresh)
-                result to history.recordSuccess(number, chosen != null, source, result)
+                createCard(address, number, source, chosen, applicationContext,refresh)
             }
             main.post {
                 busy = false
                 AnalysisSession.gate.finish()
-                outcome.onSuccess { (result,id) -> card = result; savedId=id; if(alive) openCard(id) }.onFailure { error = analysisErrorMessage(it); if(alive && it is java.io.IOException) connectionExpanded=true }
+                outcome.onSuccess { result -> card = result; selectedParameters=(0 until (result.optJSONArray("parameters")?.length()?:0)).toSet();selectedAttributes=(0 until (result.optJSONArray("attributes")?.length()?:0)).toSet() }.onFailure { error = analysisErrorMessage(it); if(alive && it is java.io.IOException) connectionExpanded=true }
             }
         }
-    }, modifier=Modifier.fillMaxWidth().heightIn(min=58.dp), enabled = !busy && !checking && inputIssue==null) { Text(if(busy) "Аналізую даташит…" else "✦ Створити картку") }
-    if(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Передавання PDF → аналіз → збереження…"); Text("Запит продовжиться між вкладками. Поверніться по результат. Після закриття процесу відстеження не відновиться.",style=MaterialTheme.typography.bodySmall) }
+    }, modifier=Modifier.fillMaxWidth().heightIn(min=58.dp), enabled = !busy && !checking && inputIssue==null) { Text(if(busy) "Аналізую даташит…" else "✦ Аналізувати PDF") }
+    if(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Передавання PDF → аналіз → вибір даних…"); Text("Запит продовжиться між вкладками. Після аналізу оберіть дані й збережіть картку. Після закриття процесу відстеження не відновиться.",style=MaterialTheme.typography.bodySmall) }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if(error!=null && health.state !is HealthUiState.Error) TextButton(onClick=editAddress,enabled=!busy) {Text("Змінити адресу")}
     card?.let { result ->

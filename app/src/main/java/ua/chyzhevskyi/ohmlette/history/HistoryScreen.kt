@@ -24,7 +24,7 @@ private fun librarySearchText(record:HistoryRecord,corrections:Map<String,*>):St
     append(record.partNumber).append(' ').append(record.resultSummary).append(' ').append(record.sourceSummary)
     val card=runCatching {JSONObject(record.resultJson)}.getOrNull()?:return@buildString
     append(' ').append(card.optJSONObject("classification")?.optString("type").orEmpty())
-    for(arrayName in listOf("identity","parameters")) {
+    for(arrayName in listOf("identity","parameters","attributes")) {
         val entries=card.optJSONArray(arrayName)?:continue
         for(index in 0 until entries.length()) {
             val original=entries.optJSONObject(index)?:continue
@@ -84,6 +84,16 @@ private fun librarySearchText(record:HistoryRecord,corrections:Map<String,*>):St
             if(section=="Пади") FootprintSection(selected,card,viewModel,{viewModel.setReviewed(selected.id,false)}) {page->openPdf(page)}
             if(section=="Параметри") {
             ParameterCards(card.optJSONArray("parameters"),selected.id,{viewModel.setReviewed(selected.id,false)},reviewed=reviewed!=null) {page->openPdf(page)}
+            val attributes=card.optJSONArray("attributes")
+            if(attributes!=null) for(i in 0 until attributes.length()) {
+                val item=attributes.getJSONObject(i)
+                OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(14.dp)) {
+                    Text(item.optString("name"),style=MaterialTheme.typography.labelMedium)
+                    Text(item.optString("value"),style=MaterialTheme.typography.titleLarge)
+                    if(item.optString("conditions").isNotBlank()) Text(item.optString("conditions"),style=MaterialTheme.typography.bodySmall)
+                    TextButton(onClick={openPdf(item.optInt("page",1),item.optString("quote"))}) {Text("Джерело · с. ${item.optInt("page",1)}")}
+                }}
+            }
             val identity=card.optJSONArray("identity")
             if(identity!=null) for(i in 0 until identity.length()) {
                 val item=identity.getJSONObject(i)

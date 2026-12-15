@@ -49,6 +49,10 @@ private object ParameterEditDrafts {val entries=mutableMapOf<String,Pair<Int,Str
         val items=matching.filter {index ->
             val itemKind=parameters.getJSONObject(index).optString("kind")
             (if(itemKind in listOf("operating","absolute_maximum")) itemKind else "other")==kind
+        }.sortedBy {index->
+            val original=parameters.getJSONObject(index)
+            val item=prefs.getString("$cardId:$index",null)?.let {runCatching {JSONObject(it)}.getOrNull()}?:original
+            componentParameterPriority(item)
         }
         if(items.isEmpty()) continue
         Text(title,style=MaterialTheme.typography.titleLarge)
@@ -67,8 +71,10 @@ private object ParameterEditDrafts {val entries=mutableMapOf<String,Pair<Int,Str
                         draftJson=JSONObject(fields).toString();editing=index
                     },modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription="Виправити ${item.optString("name")}"},contentPadding=PaddingValues(horizontal=8.dp)) {Text("Виправити")}
                 }
+                val unitIssue=parameterUnitIssue(item.optString("name"),item.optString("unit"))
+                if(unitIssue!=null) Text(unitIssue,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
                 val largeText=LocalDensity.current.fontScale>1.3f
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if(unitIssue==null) BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val stack=largeText || maxWidth<300.dp
                     if(stack) Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         listOf("min" to "MIN","typ" to "TYP","max" to "MAX").forEach {(key,label)->ParameterValue(item,key,label)}
@@ -78,7 +84,8 @@ private object ParameterEditDrafts {val entries=mutableMapOf<String,Pair<Int,Str
                         }
                     }
                 }
-                Text("Умови: ${item.optString("conditions","не знайдено")}",style=MaterialTheme.typography.bodyMedium)
+                val conditions=item.optString("conditions").takeIf {it.isNotBlank() && it!="не знайдено" && it!="null"}
+                Text("Умови: "+(conditions?:"не вказано — звірте PDF"),style=MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick={openPage(item.getInt("page"))},modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription="PDF: ${item.optString("name")}, сторінка ${item.getInt("page")}"},contentPadding=PaddingValues(horizontal=12.dp)) {Text("PDF · с. ${item.getInt("page")}")}
                     TextButton(onClick={expanded=!expanded},modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription="Цитата: ${item.optString("name")}";stateDescription=if(expanded) "Розгорнуто" else "Згорнуто"},contentPadding=PaddingValues(horizontal=12.dp)) {Text(if(expanded) "Цитата ▴" else "Цитата ▾")}
@@ -114,7 +121,8 @@ private object ParameterEditDrafts {val entries=mutableMapOf<String,Pair<Int,Str
 
 @Composable private fun ParameterValue(item:JSONObject,key:String,label:String,modifier:Modifier=Modifier) {
     Column(modifier,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Text(label,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        val absolute=item.optString("kind")=="absolute_maximum"
+        Text(if(absolute && key=="max") "MAX · межа" else label,style=MaterialTheme.typography.labelSmall,color=if(absolute) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         val value=item.optString(key,"не знайдено")
         Text(if(value.isBlank() || value=="не знайдено" || value=="null") "—" else value.replace('.',','),style=MaterialTheme.typography.titleLarge)
     }

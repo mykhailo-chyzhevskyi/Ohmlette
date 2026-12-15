@@ -12,7 +12,7 @@ object CardValidator {
         val pages = card.getInt("pageCount")
         require(pages in 1..100 && card.getString("summary").isNotBlank()) { "Неповна картка" }
         val classification = card.getJSONObject("classification")
-        require(classification.getString("type") in setOf("diode", "resistor", "capacitor", "inductor", "unknown"))
+        require(classification.getString("type") in setOf("diode", "resistor", "capacitor", "inductor", "mosfet", "ic", "unknown"))
         require(classification.getString("label").isNotBlank() && classification.getString("method").isNotBlank())
         require(classification.get("unverified") is Boolean && classification.getBoolean("unverified"))
         val evidence = card.getJSONArray("evidence")
@@ -33,6 +33,16 @@ object CardValidator {
             require(item.getString("name").isNotBlank() && item.getString("quote").isNotBlank())
             require(item.getString("kind") in setOf("operating","absolute_maximum","other"))
             require(item.getString("status")=="unverified" && item.getInt("page") in 1..pages)
+        }
+        val attributes=card.optJSONArray("attributes")
+        if(attributes!=null) {
+            require(attributes.length()<=20) {"Забагато властивостей"}
+            for(i in 0 until attributes.length()) {
+                val item=attributes.getJSONObject(i)
+                for(key in listOf("name","value","conditions","quote")) require(item.get(key) is String && item.getString(key).length<=2400)
+                require(item.getString("name").isNotBlank() && item.getString("value").isNotBlank() && item.getString("quote").isNotBlank())
+                require(item.getInt("page") in 1..pages && item.getString("status")=="unverified")
+            }
         }
         val limitations = card.getJSONArray("limitations")
         for (i in 0 until limitations.length()) require(limitations.get(i) is String)

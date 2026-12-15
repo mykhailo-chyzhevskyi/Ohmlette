@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-15",
+  "mode": "real Gemini, layout text, no cached result",
+  "cases": [
+    {
+      "partNumber": "AO3400A",
+      "expectedType": "mosfet",
+      "actualType": "mosfet",
+      "parameters": 6,
+      "attributes": 1,
+      "seconds": 10.9,
+      "error": null
+    },
+    {
+      "partNumber": "AO3401A",
+      "expectedType": "mosfet",
+      "actualType": "mosfet",
+      "parameters": 6,
+      "attributes": 0,
+      "seconds": 6.1,
+      "error": null
+    },
+    {
+      "partNumber": "CRCW0603",
+      "expectedType": "resistor",
+      "actualType": "resistor",
+      "parameters": 4,
+      "attributes": 0,
+      "seconds": 10.5,
+      "error": null
+    },
+    {
+      "partNumber": "GRM188R71C104KA01",
+      "expectedType": "capacitor",
+      "actualType": null,
+      "parameters": 0,
+      "attributes": 0,
+      "seconds": 22.8,
+      "error": "Gemini тимчасово недоступний. Спробуйте пізніше."
+    },
+    {
+      "partNumber": "LM358",
+      "expectedType": "ic",
+      "actualType": null,
+      "parameters": 0,
+      "attributes": 0,
+      "seconds": 59.9,
+      "error": "Вичерпано квоту Gemini. Спробуйте пізніше."
+    },
+    {
+      "partNumber": "MKS 2",
+      "expectedType": "capacitor",
+      "actualType": "capacitor",
+      "parameters": 3,
+      "attributes": 2,
+      "seconds": 14.4,
+      "error": null
+    },
+    {
+      "partNumber": "NE555",
+      "expectedType": "ic",
+      "actualType": "ic",
+      "parameters": 5,
+      "attributes": 0,
+      "seconds": 43.8,
+      "error": null
+    },
+    {
+      "partNumber": "TLV755P",
+      "expectedType": "ic",
+      "actualType": "ic",
+      "parameters": 5,
+      "attributes": 0,
+      "seconds": 37.5,
+      "error": null
+    },
+    {
+      "partNumber": "TNPW0805",
+      "expectedType": "resistor",
+      "actualType": "resistor",
+      "parameters": 1,
+      "attributes": 0,
+      "seconds": 10.5,
+      "error": null
+    },
+    {
+      "partNumber": "TPS63070",
+      "expectedType": "ic",
+      "actualType": "ic",
+      "parameters": 4,
+      "attributes": 1,
+      "seconds": 20.6,
+      "error": null
+    }
+  ],
+  "limits": "Counts measure accepted source-backed fields, not semantic accuracy. No manual electrical verification of all fields. Family rows require variant selection."
+}

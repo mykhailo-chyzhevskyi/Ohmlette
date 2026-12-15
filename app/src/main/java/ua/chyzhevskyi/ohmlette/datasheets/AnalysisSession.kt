@@ -12,6 +12,9 @@ internal object AnalysisSession {
     val error=mutableStateOf<String?>(null)
     val card=mutableStateOf<JSONObject?>(null)
     val savedId=mutableStateOf<String?>(null)
+    val selectedParameters=mutableStateOf<Set<Int>>(emptySet())
+    val selectedAttributes=mutableStateOf<Set<Int>>(emptySet())
+    val saving=mutableStateOf(false)
     var request:AnalysisRequest?=null
     var draft:AnalysisRequest?=null
 }

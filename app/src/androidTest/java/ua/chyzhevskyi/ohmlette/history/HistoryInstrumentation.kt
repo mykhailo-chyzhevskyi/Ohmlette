@@ -11,6 +11,20 @@ class HistoryInstrumentation : Instrumentation() {
     private var mode = "database"
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); mode = arguments?.getString("mode") ?: "database"; start() }
     override fun onStart() {
+        if(mode == "selection-data") {
+            try {
+                val original=JSONObject("""{"parameters":[{"name":"VDS","page":1},{"name":"RDS","page":2}],"attributes":[{"name":"Канал","value":"N-channel"}],"identity":[{"name":"package","value":"SOT-23"}]}""")
+                val selected=ua.chyzhevskyi.ohmlette.datasheets.selectedAnalysisCard(original,setOf(1,99),setOf(0))
+                check(original.getJSONArray("parameters").length()==2)
+                check(selected.getJSONArray("parameters").getJSONObject(0).getString("name")=="RDS")
+                check(selected.getJSONObject("originalAnalysis").getJSONArray("parameters").length()==2)
+                check(selected.getJSONObject("localSelection").getInt("selectedCount")==2)
+                check(selected.getJSONObject("localSelection").getInt("totalAvailable")==3)
+                check(selected.getJSONArray("identity").getJSONObject(0).getString("value")=="SOT-23")
+                finish(Activity.RESULT_OK,Bundle().apply {putString("stream","PASS selection subset, sources, original analysis, metadata and immutability")})
+            } catch(error:Throwable) {finish(Activity.RESULT_CANCELED,Bundle().apply {putString("stream","FAIL ${error.stackTraceToString()}")})}
+            return
+        }
         if(mode == "review-data") {
             try {finish(Activity.RESULT_OK,Bundle().apply {putString("stream","\n${ReviewMigrationChecks(targetContext).run()}\n")})}
             catch(error: Throwable) {finish(Activity.RESULT_CANCELED,Bundle().apply {putString("stream","\nFAIL ${error.stackTraceToString()}")})}

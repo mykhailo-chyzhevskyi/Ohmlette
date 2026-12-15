@@ -1,4 +1,5 @@
 """Ohmlette PDF API with Gemini analysis, source validation and local cache."""
+from pdf_text import page_text
 import argparse
 import base64
 import hashlib
@@ -56,7 +57,7 @@ def make_card(data, part, force=False):
         raise ValueError("Захищені паролем PDF поки не підтримуються")
     if not 1 <= len(reader.pages) <= 100:
         raise ValueError("Підтримуються PDF до 100 сторінок")
-    pages = [(i+1, p.extract_text() or "") for i, p in enumerate(reader.pages)]
+    pages = [(i+1, page_text(p)) for i, p in enumerate(reader.pages)]
     if sum(len(t.strip()) for _, t in pages) < 100:
         raise ValueError("Не знайдено текстового шару. OCR у цій версії немає")
     # First page normally describes the device; subsequent table terms can bias classification.
@@ -93,7 +94,7 @@ def make_card(data, part, force=False):
             card['aiProvider'] = 'not-run'
             card['classification'] = {'type':'unknown','label':'Не визначено','method':'exact-part-check','unverified':True}
             return card
-        cache_id=hashlib.sha256((doc_id+'|'+part.upper()+'|'+model_name()+'|pdf-v8-derived-pad-centres').encode()).hexdigest()
+        cache_id=hashlib.sha256((doc_id+'|'+part.upper()+'|'+model_name()+'|pdf-v11-dimension-checked').encode()).hexdigest()
         cache_file=STORE / ('card-'+cache_id+'.json')
         with CACHE_LOCK:
             if cache_file.exists() and not force:
@@ -104,7 +105,7 @@ def make_card(data, part, force=False):
                         return cached
                 except (ValueError, OSError): pass
             result = extract(pages, part, data)
-        labels = {'diode':'Діод','resistor':'Резистор','capacitor':'Конденсатор','inductor':'Дросель','unknown':'Не визначено'}
+        labels = {'diode':'Діод','resistor':'Резистор','capacitor':'Конденсатор','inductor':'Дросель','mosfet':'MOSFET','ic':'Мікросхема','unknown':'Не визначено'}
         card.update(summary=result['summary'], parameters=result['parameters'],
                     limitations=result['limitations'] + ['Висновок Gemini потребує перевірки. Збіг цитати не гарантує правильного тлумачення таблиці.'])
         card['classification'] = {'type':result['type'], 'label':labels[result['type']], 'method':'gemini/' + model_name(), 'unverified':True}
@@ -114,7 +115,8 @@ def make_card(data, part, force=False):
         except AIError as error:
             card['footprint']={'status':'error','pads':[],'reason':str(error),'units':'mm','view':'top','yAxis':'up'}
         card['identity']=result.get('identity',[])
-        card['missingFields']=[name for name in TEMPLATES.get(result['type'],[]) if name not in {p.get('templateField') for p in result['parameters']}]
+        card['attributes']=result.get('attributes',[])
+        card['missingFields']=[name for name in TEMPLATES.get(result['type'],[]) if name not in ({p.get('templateField') for p in result['parameters']} | {a.get('name') for a in result.get('attributes',[])})]
         card['templateFields']=TEMPLATES.get(result['type'],[])
         card['cacheHit']=False
         temporary=cache_file.with_suffix('.tmp')
@@ -162,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(doc,str) or not re.fullmatch('[a-f0-9]{64}',doc) or not isinstance(part,str) or not 1<=len(part)<=100 or not re.search('[A-Za-z0-9]',part):raise ValueError('Некоректний документ або артикул')
                 file=STORE/(doc+'.pdf')
                 if not file.exists():return self.send_json(404,{'error':'PDF відсутній на сервері. Додайте даташит повторно.'})
-                data=file.read_bytes();reader=PdfReader(io.BytesIO(data));pages=[(i+1,p.extract_text() or '') for i,p in enumerate(reader.pages)]
+                data=file.read_bytes();reader=PdfReader(io.BytesIO(data));pages=[(i+1,page_text(p)) for i,p in enumerate(reader.pages)]
                 if not any(re.search(r'(?<![A-Za-z0-9])'+re.escape(part)+r'(?![A-Za-z0-9])',text,re.I) for _,text in pages):raise ValueError('Точний артикул не підтверджений у PDF')
                 return self.send_json(200,create_pads(data,pages,part))
             except AIError as error:return self.send_json(503,{'error':str(error)})
@@ -177,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(doc,str) or not re.fullmatch('[a-f0-9]{64}',doc) or not isinstance(part,str) or not 1<=len(part)<=100:raise ValueError('Некоректний документ або артикул')
                 file=STORE/(doc+'.pdf')
                 if not file.exists():return self.send_json(404,{'error':'PDF відсутній на сервері. Додайте документ повторно.'})
-                data=file.read_bytes();reader=PdfReader(io.BytesIO(data));pages=[(i+1,p.extract_text() or '') for i,p in enumerate(reader.pages)]
+                data=file.read_bytes();reader=PdfReader(io.BytesIO(data));pages=[(i+1,page_text(p)) for i,p in enumerate(reader.pages)]
                 if not any(re.search(r'(?<![A-Za-z0-9])'+re.escape(part)+r'(?![A-Za-z0-9])',t,re.I) for _,t in pages):raise ValueError('Артикул не підтверджений у цьому PDF')
                 return self.send_json(200,answer_question(data,pages,part,payload.get('question')))
             except AIError as error:return self.send_json(503,{'error':str(error)})

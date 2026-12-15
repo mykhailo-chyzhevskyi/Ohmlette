@@ -1,5 +1,6 @@
 """Gemini adapter. Secrets stay on the backend; model output is unverified."""
 from component_templates import TEMPLATES
+from parameter_units import compatible_unit
 import json
 import base64
 import os
@@ -37,8 +38,9 @@ PARAMETER = {'type': 'object', 'properties': {
     'templateField':{'type':'string','enum':sorted(set(sum(TEMPLATES.values(),[])))+['Інше']},
     'page': {'type': 'integer'}}, 'required': FIELDS + ['page','templateField']}
 SCHEMA = {'type': 'object', 'properties': {
-    'type': {'type': 'string', 'enum': ['diode', 'resistor', 'capacitor', 'inductor', 'unknown']},
+    'type': {'type': 'string', 'enum': ['diode', 'resistor', 'capacitor', 'inductor', 'mosfet', 'ic', 'unknown']},
     'summary': {'type': 'string'},
+    'attributes': {'type':'array','items':{'type':'object','properties':{**{k:{'type':'string'} for k in ('name','value','conditions','quote')},'page':{'type':'integer'}},'required':['name','value','conditions','quote','page']}},
     'parameters': {'type': 'array', 'items': PARAMETER},
     'identity': {'type':'array','items':{'type':'object','properties':{'name':{'type':'string','enum':['manufacturer','package']},'value':{'type':'string'},'quote':{'type':'string'},'page':{'type':'integer'}},'required':['name','value','quote','page']}},
     'missingFields': {'type':'array','items':{'type':'string'}},
@@ -88,7 +90,7 @@ def validate(result, pages):
             if not value.is_finite() or abs(value.adjusted()) > 100:
                 bad = True
                 break
-            quote_numbers = re.findall(r'(?<![A-Za-z0-9.])[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?![A-Za-z0-9.])', item['quote'].replace('−','-'))
+            quote_numbers = re.findall(r'(?<![A-Za-z0-9.])[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?![0-9.])', item['quote'].replace('−','-'))
             if value not in [Decimal(x) for x in quote_numbers]:
                 bad = True
                 break
@@ -99,7 +101,24 @@ def validate(result, pages):
         if bad:
             limitations.append('Параметр відхилено: числові значення не підтверджені цитатою або порушено min ≤ typ ≤ max.')
             continue
+        if not compatible_unit(item):
+            limitations.append('Параметр відхилено: одиниця не відповідає фізичній величині. Звірте PDF.')
+            continue
         accepted.append({**item, 'status': 'unverified'})
+    attributes = []
+    raw_attributes = result.get('attributes', [])
+    if not isinstance(raw_attributes, list) or len(raw_attributes) > 20:
+        raise AIError('Некоректні текстові характеристики')
+    for item in raw_attributes:
+        if not isinstance(item, dict): raise AIError('Некоректна текстова характеристика')
+        page = item.get('page')
+        if any(not isinstance(item.get(k), str) or len(item[k]) > 2400 for k in ('name','value','conditions','quote')):
+            raise AIError('Некоректна текстова характеристика')
+        if not item['name'].strip() or not item['value'].strip(): continue
+        if type(page) is int and page in sources and len(item['quote'].strip()) >= 8 and normalize(item['quote']) in normalize(sources[page]) and normalize(item['value']) in normalize(item['quote']):
+            attributes.append({**item, 'status':'unverified'})
+        else:
+            limitations.append('Текстову характеристику відхилено: значення або цитату не підтверджено PDF.')
     identity=[]
     for item in result.get('identity',[]):
         if not isinstance(item,dict): raise AIError('Некоректна ідентифікація')
@@ -109,7 +128,7 @@ def validate(result, pages):
         if normalize(quote) in normalize(sources[page]) and normalize(value) in normalize(quote): identity.append(item)
     missing=result.get('missingFields',[])
     if not isinstance(missing,list) or len(missing)>30 or any(not isinstance(x,str) or len(x)>200 for x in missing): raise AIError('Некоректний шаблон')
-    return {**result, 'identity':identity, 'missingFields':missing, 'parameters': accepted, 'limitations': list(dict.fromkeys(limitations))}
+    return {**result, 'identity':identity, 'attributes':attributes, 'missingFields':missing, 'parameters': accepted, 'limitations': list(dict.fromkeys(limitations))}
 
 
 def extract(pages, part, pdf=None):
@@ -132,12 +151,17 @@ def extract(pages, part, pdf=None):
         'Missing values must be the string не знайдено. kind is operating, absolute_maximum or other; never mix absolute limits with operating ratings. '
         'Each parameter needs an exact contiguous English quote from a numbered PDF page supporting the values. '
         'All numeric fields must be plain decimal numbers or scientific notation without units; use a dot decimal separator. '
-        'The quote must contain every numeric value you return, plus enough table headers to identify its meaning. '
+        'The quote MUST be copied as one contiguous substring from the supplied [PDF PAGE] TEXT, never reconstructed from visual table cells. Copy only an existing short row such as Qg 6 7 nC; parameter name and conditions may come from the corresponding visual PDF table. Do not add words to a quote to make it descriptive. '
+        'For capacitance use only the given nominal in typ; do not calculate tolerance-derived min/max. For ± tolerance return its magnitude as typ with unit %, not invented zero or negative values. '
+        'A single maximum rating belongs ONLY in max, never repeat it as min/typ. A nominal belongs in typ. Keep signs exactly. '
         'templateField must be an exact Ukrainian label from: '+json.dumps(TEMPLATES,ensure_ascii=False)+'. Use Інше for additional properties. Parameter names MUST be Ukrainian, not English. '
         'Cover the relevant template: diode reverse voltage, forward current/voltage, leakage, power, temperature; resistor resistance/tolerance/power/voltage/TCR; capacitor capacitance/tolerance/voltage/dielectric/ESR; inductor inductance/tolerance/DCR/saturation/rated current. Omit unsupported numeric fields rather than inventing them. '
         'Return manufacturer and package as identity entries ONLY with exact source quotes containing the value, otherwise omit. missingFields lists Ukrainian template fields you could not extract; do not claim those parameters do not exist. '
+        'Use physical units matching the parameter: resistance in ohm/Ω (mΩ etc), not W/mW; PDF font extraction may render Ω as W, so omit ambiguous units rather than relabel power as resistance. '
+        'For MOSFET classify type as mosfet; keep VDS, ID, VGS(th), RDS(on) with VGS/ID/temperature conditions, Qg and Ciss. VGS(th) is not a recommended gate drive. For integrated circuits classify as ic and use subtype-specific supply, quiescent current, output current, frequency/bandwidth and accuracy; do not combine different product variants. '
+        'Use attributes for source-verbatim qualitative values such as dielectric X7R, N-channel/P-channel, interface or topology, with Ukrainian names and exact English value/quote/page. Never put min/typ/max numerical ratings into attributes. '
         'Do not calculate, interpolate or use outside knowledge. Up to 25 parameters. Return only the requested JSON.\n' + document)
-    return validate(generate(prompt, SCHEMA, pdf), pages)
+    return validate(generate(prompt, SCHEMA), pages)
 
 
 def generate(prompt, schema, pdf=None):

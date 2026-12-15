@@ -45,4 +45,24 @@ class GeminiTests(unittest.TestCase):
         p.update(min='-65',typ='не знайдено',max='+150',quote='Temperature −65 to +150')
         self.assertEqual(1,len(validate(r,[(1,'Temperature −65 to +150')])['parameters']))
 
+class ComponentTypeTests(unittest.TestCase):
+    def test_mosfet_and_ic_supported(self):
+        for kind in ('mosfet','ic'):
+            result={'type':kind,'summary':'Компонент','parameters':[],'limitations':[]}
+            self.assertEqual(kind,validate(result,[(1,'source text')])['type'])
+
+    def test_numeric_rating_adjacent_to_unit(self):
+        result={'type':'mosfet','summary':'MOSFET','limitations':[],'parameters':[{'name':'Опір','min':'не знайдено','typ':'не знайдено','max':'26.5','unit':'mΩ','conditions':'VGS=10V','kind':'operating','page':1,'quote':'RDS(ON) (at VGS=10V) < 26.5mW'}]}
+        self.assertEqual('26.5',validate(result,[(1,'RDS(ON) (at VGS=10V) < 26.5mW')])['parameters'][0]['max'])
+
+    def test_qualitative_value_requires_source(self):
+        source='Dielectric X7R temperature stable ceramic capacitor'
+        result={'type':'capacitor','summary':'Конденсатор','parameters':[],'limitations':[],
+            'attributes':[{'name':'Діелектрик','value':'X7R','conditions':'','page':1,'quote':source}]}
+        self.assertEqual('unverified',validate(result,[(1,source)])['attributes'][0]['status'])
+        result['attributes'][0]['value']='C0G'
+        self.assertEqual([],validate(result,[(1,source)])['attributes'])
+        result['attributes'][0]['value']='X7R';result['attributes'][0]['page']=2
+        self.assertEqual([],validate(result,[(1,source)])['attributes'])
+
 if __name__=='__main__':unittest.main()
