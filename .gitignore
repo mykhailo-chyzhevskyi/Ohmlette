@@ -10,6 +10,7 @@ backend/storage/
 backend/__pycache__/
 backend/sample.pdf
 backend/sample-card.json
+backend/.env
 *.aux
 *.log
 *.synctex.gz

@@ -1,39 +1,73 @@
 # Ohmlette
 
-Лабораторна №5: **варіант А — Mobile Architecture**, сценарій **GET /health**. Ручний DI, domain model, API mapper, real/fake repository, Idle/Loading/Success/Error і контрольне розширення retry. [Докази й план](docs/lab5/SPEC.md), [архітектура до/після](docs/lab5/ARCHITECTURE.md). Backend залишається ThreadingHTTPServer, перехід на FastAPI не виконувався.
+Android-застосунок з інструментами електронного інженера: офлайн-калькулятори, робота з падами та картки PDF-даташитів.
 
-[Звіт №5 DOCX](course/lab5/lab5_Chyzhevskyi.docx), [PDF](course/lab5/lab5_Chyzhevskyi.pdf), [LaTeX](course/lab5/main.tex), [фактичні перевірки](docs/lab5/VALIDATION.md), [питання до захисту](docs/lab5/DEFENSE.md).
+## Можливості
 
-Тести без зовнішніх залежностей: `gradlew.bat :app:testDebugUnitTest --tests "*.HealthDomainTest" --tests "*.HealthControllerTest" --offline`. Вони використовують fake та керовані executor, без HTTP і API key. Повна регресія: `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`. Запуск і backend — нижче та у KB. Заміна repository виконується тільки через `HealthComposition.factory(...)`.
+- Калькулятор виразів: `4k7`, `100n`, `1/(2*pi*10k*100n)`, функції та історія.
+- Інженерні одиниці, номінали R/C E6–E96, маркування й вкладені послідовні/паралельні мережі з допусками.
+- RC/RL-фільтри з графіками, заряд RC, RLC, RMS, PWM, NTC з імпортом таблиці, проводи/PCB та RF-розрахунки.
+- Ручні ряди падів, 2D-перегляд, редагування і підготовка Altium-експорту. Повний [перелік калькуляторів та їхніх меж](docs/CALCULATORS.md).
+- Картка за артикулом і PDF-файлом або HTTPS-посиланням: тип компонента, текстові фрагменти та сторінки джерела.
+- Перевірка доступності backend і повтор невдалої перевірки.
+- Автоматична SQLite-історія карток: список, деталі офлайн та видалення з підтвердженням.
 
-Актуальний опис реалізації, API, AI та запуску: [Knowledge Base](docs/kb/README.md). Цільова архітектура й майбутні функції описані окремо; їх не слід вважати вже реалізованими.
+Розрахунки та збережені картки працюють офлайн. Для нового AI-аналізу потрібні Python backend, інтернет і Gemini API-ключ у `backend/.env` (див. `.env.example`). PDF та текст передаються Google Gemini. Min/typ/max, умови й абсолютні максимуми показуються окремо; цитати можна відкрити у вбудованому PDF-переглядачі. Після першого відкриття PDF зберігається на телефоні.
 
-Матеріали курсу: [звіт №1](course/lab1/main.tex), [звіт №2](course/lab2/main.tex), [план робіт](course/DEVELOPMENT_PLAN.md), [чекліст функцій](course/FEATURE_CHECKLIST.md). Backend та сценарій №2 описані в [backend/README.md](backend/README.md).
+Є шаблони діода, резистора, конденсатора й дроселя, кеш аналізу, примусовий повтор, власні виправлення параметрів та запитання до PDF із цитатами. Картка залишається неперевіреною, поки користувач не звірить її з джерелом. Збіг цитати не гарантує правильного прочитання таблиці AI. Режим `OHMLETTE_AI=naive-bayes` залишено як простий класифікатор без числових параметрів.
 
-Наступні роботи: [№3](course/lab3/main.tex), [№4 DOCX](course/lab4/lab4_Chyzhevskyi.docx), [№4 LaTeX](course/lab4/main.tex). [Самоперевірка 1–3](docs/review/COURSE_AUDIT.md), [фактичні результати №4](docs/lab4/VALIDATION.md), [підготовка до захисту](docs/lab4/DEFENSE.md).
+## Запуск Android
 
-Офлайн-інструменти електронного інженера для Android. Початкова версія: перерахунок інженерних префіксів і підбір найближчих номіналів E12/E24/E96.
+1. Відкрийте кореневу папку `Ohmlette` в Android Studio, дочекайтеся Gradle Sync.
+2. Оберіть конфігурацію `app` та емулятор або телефон з Android 8.0+.
+3. Натисніть Run.
 
-## Запуск
+Стек: Kotlin, Jetpack Compose / Material 3, SQLite. AGP 9.2.1, Gradle 9.4.1, Compose compiler 2.3.10, compileSdk/targetSdk 37, minSdk 26. Потрібні SDK Platform 37 та Build Tools 36.0.0; JDK — вбудований в Android Studio. Шлях SDK задається в локальному `local.properties`.
 
-Відкрийте цю папку в Android Studio та дочекайтеся Gradle Sync. Оберіть емулятор або смартфон з Android 8.0 чи новішим і натисніть Run.
+Збірка й тести з кореня проєкту:
 
-Проєкт використовує AGP 9.2.1, Gradle 9.4.1, Kotlin/Compose compiler 2.3.10, compileSdk/targetSdk 37, minSdk 26. Потрібні SDK Platform 37 та Build Tools 36.0.0. JDK — вбудований у Android Studio.
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
+```
 
-Збирання: `gradlew.bat :app:assembleDebug :app:testDebugUnitTest` на Windows, `./gradlew` на інших системах. Локальний шлях SDK задається у local.properties і не додається до Git.
+На macOS/Linux використовуйте `./gradlew`. На Windows, якщо JVM-тести не працюють через кирилицю в шляхах, задайте `GRADLE_USER_HOME` та `OHMLETTE_BUILD_DIR` як абсолютні шляхи без кирилиці й додайте `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`. Деталі — у [документації перевірок](docs/kb/TESTING.md).
 
-## Структура
+## Запуск backend
 
-- `Engineering.kt` — незалежні від Android розрахунки та таблиці номіналів.
-- `MainActivity.kt` — головний екран і два інструменти Compose. Стан введення зберігається при повороті екрана.
-- `EngineeringTest.kt` — перевірки префіксів, меж декад, номіналів і некоректного введення.
+Потрібен Python 3.11+. Команди з папки `backend`:
 
-У №4 додано автоматичну локальну історію карток даташитів: SQLite, новіші результати зверху, деталі без backend, видалення з підтвердженням. Повторний успішний запит додає окремий запис. AI-дані залишаються неперевіреними; PDF на телефон не зберігається. [Специфікація](docs/lab4/SPEC.md), [рішення](docs/kb/DECISIONS.md), [обмеження](docs/kb/KNOWN_LIMITATIONS.md).
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe server.py --host 127.0.0.1 --port 8000
+```
 
-Арифметичний парсер, резисторні мережі, допуски й RC-фільтри ще не реалізовані. Список майбутніх модулів — [course/FEATURE_CHECKLIST.md](course/FEATURE_CHECKLIST.md). Версія для ПК запланована пізніше.
+Для емулятора вкажіть у розділі «Даташити» адресу `http://10.0.2.2:8000`. Альтернатива через Android SDK Platform-Tools:
 
-## Перевірка першої версії
+```powershell
+adb reverse tcp:8000 tcp:8000
+```
 
-Перший етап мав шість JVM-тестів; після №3 їх 11. Сценарій даташита й health перевірялися на емуляторі в №2–3. Нові результати перевірок №4 зберігаються окремо в docs/lab4/. Запуск на фізичному Pixel 8 не слід вважати перевіреним за результатом емулятора.
+Після `adb reverse` адреса в застосунку — `http://127.0.0.1:8000`. Це також підходить для підключеного через USB телефона. Сервер має залишатися запущеним. HTTP дозволений у debug-збірці; backend без авторизації призначений для власного ПК та довіреної мережі.
 
-На Windows JVM-тести можуть не знаходити класи, якщо шлях проєкту або кешу містить кирилицю. Для такого випадку можна задати `GRADLE_USER_HOME` і `OHMLETTE_BUILD_DIR` як абсолютні шляхи без кирилиці та запускати тести з `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`. `OHMLETTE_BUILD_DIR` змінює каталог результатів модуля app, а не вихідний код.
+## Структура та розробка
+
+- `app/` — Android-клієнт: інтерфейс, розрахунки, HTTP-адаптери й локальна історія.
+- `app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/` — domain, data, presentation і ручний DI; real/fake repository обирається через `HealthComposition.factory(...)`.
+- `backend/` — HTTP API на Python, читання PDF, Gemini, перевірка цитат і кеш.
+- `app/src/main/java/ua/chyzhevskyi/ohmlette/calculations/` — математика за групами core/components/signals/sensors/pcb/rf без Android-залежностей.
+- `app/src/main/java/ua/chyzhevskyi/ohmlette/tools/` — каталог, режими й екрани калькуляторів.
+- `calculations/` — початкові папки плану; поки не окремі Gradle-модулі.
+- `docs/kb/` — актуальна документація реалізації.
+
+Тести логіки health без HTTP та запущеного backend:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --tests "*.HealthDomainTest" --tests "*.HealthControllerTest" --offline
+```
+
+Тести backend із папки `backend`: `.\.venv\Scripts\python.exe -m unittest -v`.
+
+Перед змінами прочитайте [Knowledge Base](docs/kb/README.md) і [правила для агентів](AGENTS.md). Окремі розділи: [архітектура](docs/kb/ARCHITECTURE.md), [API](docs/kb/API.md), [AI-компонент](docs/kb/AI.md), [тестування](docs/kb/TESTING.md), [обмеження](docs/kb/KNOWN_LIMITATIONS.md). Секрети, `local.properties`, віртуальні середовища та результати збірки не додаються до Git.
+
+Математичний парсер: [Keval 2.0.1](https://github.com/notKamui/Keval), MIT; ліцензія й походження артефакту — `third_party/keval/`. JAR входить у репозиторій для офлайн-збірки.

@@ -18,7 +18,12 @@ android {
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
+val stageKeval by tasks.registering(Copy::class) {
+    from("libs/keval-jvm-2.0.1.jar")
+    into(layout.buildDirectory.dir("vendor"))
+}
 dependencies {
+    implementation(files(layout.buildDirectory.file("vendor/keval-jvm-2.0.1.jar")).builtBy(stageKeval))
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.activity:activity-compose:1.12.0")
     implementation("androidx.compose.material3:material3")

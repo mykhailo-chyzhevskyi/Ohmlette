@@ -11,6 +11,11 @@ class HistoryInstrumentation : Instrumentation() {
     private var mode = "database"
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); mode = arguments?.getString("mode") ?: "database"; start() }
     override fun onStart() {
+        if(mode == "review-data") {
+            try {finish(Activity.RESULT_OK,Bundle().apply {putString("stream","\n${ReviewMigrationChecks(targetContext).run()}\n")})}
+            catch(error: Throwable) {finish(Activity.RESULT_CANCELED,Bundle().apply {putString("stream","\nFAIL ${error.stackTraceToString()}")})}
+            return
+        }
         if(mode == "health-data") {
             try { finish(Activity.RESULT_OK,Bundle().apply {putString("stream","\n${HealthAndroidChecks(this@HistoryInstrumentation).run()}\n")}) }
             catch(error: Throwable) {finish(Activity.RESULT_CANCELED,Bundle().apply {putString("stream","\nFAIL ${error.stackTraceToString()}")})}

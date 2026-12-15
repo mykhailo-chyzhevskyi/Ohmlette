@@ -17,5 +17,6 @@ class HistoryRepository(private val dao: HistoryDao) {
     fun list() = dao.list()
     fun get(id: String) = dao.get(id)
     fun delete(id: String) = dao.delete(id)
+    fun setReviewed(id: String, reviewed: Boolean) = dao.setReviewed(id,if(reviewed) System.currentTimeMillis() else null)
     fun close() = dao.close()
 }

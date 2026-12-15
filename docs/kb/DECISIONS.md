@@ -1,5 +1,7 @@
 # Рішення
 
+UI: перевірка цілої картки погоджена користувачем. reviewed_at — окрема nullable колонка, а не зміна status/unverified у JSON API. Це зберігає початковий висновок AI і відокремлює людську оцінку. SQLite v2 додається явною міграцією ALTER TABLE без destructive fallback. Три вкладки реалізовані на Material 3 Scaffold/NavigationBar, без нової бібліотеки навігації.
+
 №5: обрано варіант А — GET /health. Ручний constructor injection достатній для одного сценарію; Hilt і нових залежностей немає. HealthController відокремлює переходи станів від Android Looper для детермінованих JVM-тестів; Android Factory перевіряється окремо. Retry доданий після коміту рефакторингу ae4b9a1. Деталі: docs/lab5/ARCHITECTURE.md.
 
 24.11.2026, лабораторна №4. Для однієї таблиці вибрано SQLiteOpenHelper: постійна транзакційна БД входить до Android, не потрібен додатковий генератор коду. Room доречна при збільшенні схеми; зараз DAO і Repository вже відокремлені, тому UI не залежить від SQL.

@@ -3,6 +3,8 @@ package ua.chyzhevskyi.ohmlette.history
 import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
+import android.view.MotionEvent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
@@ -42,6 +44,20 @@ class HistoryUiHarness(private val test: Instrumentation) {
                 if(!clicked) {SystemClock.sleep(500);await(text)}
             }
         }
+        if(!clicked) {
+            // Some Compose tab labels expose no clickable ancestor to accessibility.
+            // Use the current observed label bounds for a real Android touch.
+            val bounds=Rect()
+            find(text)?.getBoundsInScreen(bounds)
+            check(!bounds.isEmpty) { "Cannot locate $text" }
+            val time=SystemClock.uptimeMillis()
+            for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)) {
+                val event=MotionEvent.obtain(time,SystemClock.uptimeMillis(),action,bounds.exactCenterX(),bounds.exactCenterY(),0)
+                event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try {check(automation.injectInputEvent(event,true))} finally {event.recycle()}
+            }
+            clicked=true
+        }
         check(clicked) { "Cannot click $text" }
         SystemClock.sleep(400)
     }
@@ -55,6 +71,9 @@ class HistoryUiHarness(private val test: Instrumentation) {
         }
         check(fields.size > index) { "Fields: ${nodes().map { "${it.className}: ${it.text}" }}" }
         fields[index].performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+        SystemClock.sleep(400)
+        fields=nodes().filter {it.isEditable}
+        fields[index].performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         check(fields[index].performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
         }))
@@ -75,7 +94,51 @@ class HistoryUiHarness(private val test: Instrumentation) {
         // Wait for the system process rather than recording the dialog as app UI.
         find("Wait")?.let { tap("Wait") }
         await("Ohmlette")
+        if(mode == "ui-tools") {
+            await("Робочий стіл");snap("product_home")
+            val cases=listOf(
+                Triple("З’єднання конденсаторів","Паралельно, Ф","caps"),
+                Triple("Заряд і розряд RC","Стала часу τ, с","rc"),
+                Triple("Реактивний опір","Xc, Ом","reactance"),
+                Triple("Енергія C та L","Конденсатор, Дж","energy"),
+                Triple("Частота, період і фаза","Період із частоти, с","period"))
+            for((title,result,name) in cases) {
+                setField(0,title);tap(title);await(result);snap("product_"+name)
+                tap("Назад");await("Робочий стіл")
+            }
+            setField(0,"нічогонема");await("Нічого не знайдено. Спробуйте іншу назву.")
+            setField(0,"");tap("Картки");await("Пошук за артикулом");snap("product_cards")
+            tap("Даташити");await("Точний артикул");snap("product_datasheet")
+            tap("Інструменти");await("Робочий стіл")
+            return "PASS five calculator screens, search and empty state, cards and datasheet navigation"
+        }
         if(mode == "ui-dump") return nodes().joinToString("\n") { "${it.className}: ${it.text}" }
+        if(mode == "ui-review" || mode == "ui-review-restart") {
+            tap("Картки");await("Мої картки");setField(0,"C2V4");tap("BZX84C2V4LT1G")
+            if(mode == "ui-review") {
+                await("Я перевірив картку");snap("review_before")
+                tap("Я перевірив картку");await("Картку перевірено?");tap("Ще ні");await("Я перевірив картку")
+                tap("Я перевірив картку");tap("Так, я перевірив");await("Скасувати позначку перевірки");snap("review_after")
+                tap("Картки");tap("Перевірені");await("BZX84C2V4LT1G")
+                setField(0,"NO-SUCH-PART");await("Карток за цими умовами немає. Змініть пошук або фільтр.")
+                return "PASS review UI: confirm/cancel, reviewed filter and search; ready for force-stop"
+            }
+            await("Скасувати позначку перевірки");snap("review_restart")
+            tap("Скасувати позначку перевірки");await("Я перевірив картку")
+            tap("Картки");tap("Перевірені");await("Карток за цими умовами немає. Змініть пошук або фільтр.")
+            tap("Усі");setField(0,"");snap("cards_navigation")
+            return "PASS review restart: persisted manual review, undo and filter update"
+        }
+        if(mode == "ui-new-card") {
+            tap("Даташити");await("Створити картку");tap("Підключення до сервера")
+            setField(0,"http://127.0.0.1:8000");setField(1,"BZX84C2V7LT1G")
+            tap("Перевірити backend");await("Backend доступний · multinomial-naive-bayes-v1");tap("Готово")
+            tap("Створити картку");await("Картку збережено",90000);snap("new_datasheet")
+            tap("Відкрити картку");await("Я перевірив картку");await("BZX84C2V7LT1G");snap("new_card_details")
+            tap("Інструменти");tap("Інженерні одиниці");await("Значення");tap("Назад")
+            tap("Номінали резисторів");await("Найближчий номінал");tap("Назад");snap("tools_navigation")
+            return "PASS new navigation: health, POST, open saved card unreviewed, calculators and back"
+        }
         if(mode == "ui-lab5-history") {
             tap("04 / Історія");await("Записів: 3 · новіші зверху");snap("s4_lab5")
             tap("BZX84C2V4LT1G");await("Статус запиту: готово · AI-дані: неперевірено")

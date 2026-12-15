@@ -5,12 +5,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 
-@Composable fun HealthPanel(endpoint: String, blocked: Boolean, viewModel: HealthViewModel) {
+@Composable fun HealthPanel(endpoint: String, blocked: Boolean, viewModel: HealthViewModel, editEndpoint: (() -> Unit)? = null) {
     LaunchedEffect(endpoint) { viewModel.endpointChanged(endpoint) }
     val state=viewModel.state
     val loading=state is HealthUiState.Loading
     OutlinedButton(onClick={viewModel.check(endpoint)},enabled=!blocked && !loading && endpoint.isNotBlank()) {
-        Text(if(loading) "Перевіряю…" else "Перевірити backend")
+        Text(when(state) {is HealthUiState.Loading -> "Перевіряю…";is HealthUiState.Error -> "Повторити перевірку";is HealthUiState.Success -> "Перевірити ще раз";else -> "Перевірити backend"})
     }
     when(state) {
         HealthUiState.Idle -> Unit
@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
         is HealthUiState.Success -> Text("Backend доступний · ${state.health.model}",color=MaterialTheme.colorScheme.primary)
         is HealthUiState.Error -> {
             Text(healthErrorMessage(state.reason),color=MaterialTheme.colorScheme.error)
-            OutlinedButton(onClick={viewModel.retry()},enabled=!blocked) { Text("Повторити перевірку") }
+            editEndpoint?.let {edit -> TextButton(onClick=edit,enabled=!blocked) {Text("Змінити адресу")}}
         }
     }
 }

@@ -8,10 +8,11 @@ import android.database.sqlite.SQLiteOpenHelper
 data class HistoryRecord(
     val id: String, val createdAt: Long, val partNumber: String,
     val sourceKind: String, val sourceSummary: String,
-    val resultSummary: String, val resultJson: String, val status: String = "ready"
+    val resultSummary: String, val resultJson: String, val status: String = "ready",
+    val reviewedAt: Long? = null
 )
 
-class HistoryDao(context: Context, databaseName: String = "ohmlette-history.db") : SQLiteOpenHelper(context.applicationContext, databaseName, null, 1) {
+class HistoryDao(context: Context, databaseName: String = "ohmlette-history.db") : SQLiteOpenHelper(context.applicationContext, databaseName, null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE history (
             sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,11 +23,13 @@ class HistoryDao(context: Context, databaseName: String = "ohmlette-history.db")
             source_summary TEXT NOT NULL,
             result_summary TEXT NOT NULL,
             result_json TEXT NOT NULL,
+            reviewed_at INTEGER,
             status TEXT NOT NULL CHECK(status = 'ready'))""")
         db.execSQL("CREATE INDEX history_time ON history(created_at DESC, sequence DESC)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Потрібна явна міграція історії $oldVersion → $newVersion")
+        if(oldVersion == 1 && newVersion == 2) db.execSQL("ALTER TABLE history ADD COLUMN reviewed_at INTEGER")
+        else error("Потрібна явна міграція історії $oldVersion → $newVersion")
     }
     fun insert(record: HistoryRecord) {
         val values = ContentValues().apply {
@@ -34,6 +37,7 @@ class HistoryDao(context: Context, databaseName: String = "ohmlette-history.db")
             put("part_number", record.partNumber); put("source_kind", record.sourceKind)
             put("source_summary", record.sourceSummary); put("result_summary", record.resultSummary)
             put("result_json", record.resultJson); put("status", record.status)
+            if(record.reviewedAt == null) putNull("reviewed_at") else put("reviewed_at",record.reviewedAt)
         }
         writableDatabase.insertOrThrow("history", null, values)
     }
@@ -46,10 +50,15 @@ class HistoryDao(context: Context, databaseName: String = "ohmlette-history.db")
                 while(cursor.moveToNext()) add(HistoryRecord(
                     text("id"), cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
                     text("part_number"), text("source_kind"), text("source_summary"),
-                    text("result_summary"), text("result_json"), text("status")
+                    text("result_summary"), text("result_json"), text("status"),
+                    cursor.getColumnIndexOrThrow("reviewed_at").let { if(cursor.isNull(it)) null else cursor.getLong(it) }
                 ))
             }
         }
     }
     fun delete(id: String) { writableDatabase.delete("history", "id = ?", arrayOf(id)) }
+    fun setReviewed(id: String, time: Long?) {
+        val values=ContentValues().apply { if(time == null) putNull("reviewed_at") else put("reviewed_at",time) }
+        check(writableDatabase.update("history",values,"id = ?",arrayOf(id)) == 1) { "Картку більше не знайдено" }
+    }
 }

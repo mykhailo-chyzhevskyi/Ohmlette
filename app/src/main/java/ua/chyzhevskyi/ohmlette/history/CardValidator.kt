@@ -24,7 +24,16 @@ object CardValidator {
             require(item.getInt("page") in 1..pages && item.getString("quote").isNotBlank())
             require(item.getString("status") == "unverified")
         }
-        card.getJSONArray("parameters")
+        val parameters=card.getJSONArray("parameters")
+        require(parameters.length()<=40) {"Забагато параметрів"}
+        for(i in 0 until parameters.length()) {
+            val item=parameters.getJSONObject(i)
+            for(key in listOf("name","min","typ","max","unit","conditions","quote"))
+                require(item.get(key) is String && item.getString(key).length<=2400) {"Некоректне поле параметра"}
+            require(item.getString("name").isNotBlank() && item.getString("quote").isNotBlank())
+            require(item.getString("kind") in setOf("operating","absolute_maximum","other"))
+            require(item.getString("status")=="unverified" && item.getInt("page") in 1..pages)
+        }
         val limitations = card.getJSONArray("limitations")
         for (i in 0 until limitations.length()) require(limitations.get(i) is String)
     }
