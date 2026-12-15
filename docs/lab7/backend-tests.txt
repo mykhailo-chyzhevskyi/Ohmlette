@@ -1,0 +1,46 @@
+test_bad_pdf (test_backend.BackendTests.test_bad_pdf) ... ok
+test_classifier_unseen_phrases (test_backend.BackendTests.test_classifier_unseen_phrases) ... ok
+test_no_vocabulary (test_backend.BackendTests.test_no_vocabulary) ... ok
+test_private_url (test_backend.BackendTests.test_private_url) ... ok
+test_answer_needs_real_sources (test_document_features.DocumentFeatureTests.test_answer_needs_real_sources) ... ok
+test_answer_separates_inference (test_document_features.DocumentFeatureTests.test_answer_separates_inference) ... ok
+test_cache_and_forced_analysis (test_document_features.DocumentFeatureTests.test_cache_and_forced_analysis) ... ok
+test_partial_invalid_citations_rejected (test_document_features.DocumentFeatureTests.test_partial_invalid_citations_rejected) ... ok
+test_pdf_sent_with_text (test_document_features.DocumentFeatureTests.test_pdf_sent_with_text) ... ok
+test_invalid_and_missing_document (test_footprint_http.FootprintHttpTests.test_invalid_and_missing_document) ... 127.0.0.1 - - [15/Dec/2026 16:49:54] "POST /v1/footprints HTTP/1.1" 400 -
+127.0.0.1 - - [15/Dec/2026 16:49:54] "POST /v1/footprints HTTP/1.1" 404 -
+127.0.0.1 - - [15/Dec/2026 16:49:54] "POST /v1/footprints HTTP/1.1" 400 -
+ok
+test_provider_error_is_visible (test_footprint_http.FootprintHttpTests.test_provider_error_is_visible) ... 127.0.0.1 - - [15/Dec/2026 16:49:55] "POST /v1/footprints HTTP/1.1" 503 -
+ok
+test_real_pdf_forwarded_and_other_part_rejected (test_footprint_http.FootprintHttpTests.test_real_pdf_forwarded_and_other_part_rejected) ... 127.0.0.1 - - [15/Dec/2026 16:49:56] "POST /v1/footprints HTTP/1.1" 200 -
+127.0.0.1 - - [15/Dec/2026 16:49:56] "POST /v1/footprints HTTP/1.1" 400 -
+ok
+test_no_symmetry_no_silent_scaling (test_footprint_pads.DerivedCentresTests.test_no_symmetry_no_silent_scaling) ... ok
+test_retry_gets_original_pdf_and_failure (test_footprint_pads.DerivedCentresTests.test_retry_gets_original_pdf_and_failure) ... ok
+test_retry_invalid_still_fails (test_footprint_pads.DerivedCentresTests.test_retry_invalid_still_fails) ... ok
+test_symmetric_rows_use_source_dimensions (test_footprint_pads.DerivedCentresTests.test_symmetric_rows_use_source_dimensions) ... ok
+test_drill (test_footprint_pads.PadTests.test_drill) ... ok
+test_duplicate (test_footprint_pads.PadTests.test_duplicate) ... ok
+test_missing_dimensions (test_footprint_pads.PadTests.test_missing_dimensions) ... ok
+test_nan (test_footprint_pads.PadTests.test_nan) ... ok
+test_overlap (test_footprint_pads.PadTests.test_overlap) ... ok
+test_sot23_rounding_regression (test_footprint_pads.PadTests.test_sot23_rounding_regression) ... ok
+test_valid (test_footprint_pads.PadTests.test_valid) ... ok
+test_wrong_span (test_footprint_pads.PadTests.test_wrong_span) ... ok
+test_absolute_limit_distinct (test_gemini.GeminiTests.test_absolute_limit_distinct) ... ok
+test_exact_source_and_ranges_preserved (test_gemini.GeminiTests.test_exact_source_and_ranges_preserved) ... ok
+test_invented_quote_rejected (test_gemini.GeminiTests.test_invented_quote_rejected) ... ok
+test_missing_key (test_gemini.GeminiTests.test_missing_key) ... ok
+test_real_quote_with_invented_number (test_gemini.GeminiTests.test_real_quote_with_invented_number) ... ok
+test_reversed_min_max (test_gemini.GeminiTests.test_reversed_min_max) ... ok
+test_unicode_minus (test_gemini.GeminiTests.test_unicode_minus) ... ok
+test_wrong_page_rejected (test_gemini.GeminiTests.test_wrong_page_rejected) ... ok
+test_wrong_shape_rejected (test_gemini.GeminiTests.test_wrong_shape_rejected) ... ok
+test_quota_not_retried (test_gemini_retry.GeminiRetryTests.test_quota_not_retried) ... ok
+test_transient_error_retried_once (test_gemini_retry.GeminiRetryTests.test_transient_error_retried_once) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 3.266s
+
+OK

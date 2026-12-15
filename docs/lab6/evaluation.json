@@ -1,0 +1,1314 @@
+{
+  "baselineCommit": "57c932bcc625b029dcaee0cb0bda88a0d9eac2bd",
+  "model": "gemini-3.1-flash-lite",
+  "temperature": 0,
+  "pdfSha256": "dcece254b678fb2d2401c8daf4cf31ce6194488b628cc8184c19529d244f9798",
+  "criterion": "Valid source-backed numeric parameters; exact min/typ/max and conditions need manual verification. Invalid inputs excluded from accuracy.",
+  "historicalNote": "Original lab4 log contains two articles and repetitions, not five distinct preserved inputs. First five current inputs are a reconstructed regression set, not a historical live replay.",
+  "cases": [
+    {
+      "id": "A01",
+      "type": "typical",
+      "part": "BZX84C2V4LT1G",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 11.281,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "2.2",
+                "typ": "2.4",
+                "max": "2.6",
+                "unit": "V",
+                "conditions": "@IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C2V4LT1G Z11 2.2 2.4 2.6 100 1.7 2.1 600 2.6 3.2 50 50 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання (TJ, Tstg)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "не знайдено",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна температура паяння 260°C протягом 10 секунд",
+              "Робота при перевищенні максимальних значень може призвести до пошкодження пристрою",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм",
+              "Зворотний струм"
+            ]
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 5.312,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "2.2",
+                "typ": "2.4",
+                "max": "2.6",
+                "unit": "V",
+                "conditions": "@IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C2V4LT1G Z11 2.2 2.4 2.6 100 1.7 2.1 600 2.6 3.2 50 50 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання (TJ, Tstg)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "не знайдено",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна температура паяння 260°C протягом 10 секунд",
+              "Робота при перевищенні максимальних значень може призвести до пошкодження пристрою",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм",
+              "Зворотний струм"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A02",
+      "type": "typical",
+      "part": "BZX84C2V7LT1G",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 3.656,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ)",
+                "min": "2.5",
+                "typ": "2.7",
+                "max": "2.9",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C2V7LT1G Z12 2.5 2.7 2.9 100 1.9 2.4 600 3 3.6 50 20 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку (IR)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "20",
+                "unit": "uA",
+                "conditions": "@ VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C2V7LT1G Z12 2.5 2.7 2.9 100 1.9 2.4 600 3 3.6 50 20 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температурний діапазон (TJ, Tstg)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна потужність розсіювання залежить від типу плати (FR-5 або Alumina).",
+              "Робочі параметри вказані для температури навколишнього середовища 25°C.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 10.891,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ)",
+                "min": "2.5",
+                "typ": "2.7",
+                "max": "2.9",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C2V7LT1G Z12 2.5 2.7 2.9 100 1.9 2.4 600 3 3.6 50 20 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку (IR)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "20",
+                "unit": "uA",
+                "conditions": "@ VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C2V7LT1G Z12 2.5 2.7 2.9 100 1.9 2.4 600 3 3.6 50 20 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температурний діапазон (TJ, Tstg)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна потужність розсіювання залежить від типу плати (FR-5 або Alumina).",
+              "Робочі параметри вказані для температури навколишнього середовища 25°C.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A03",
+      "type": "typical",
+      "part": "BZX84C3V0LT1G",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 8.75,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон BZX84C3V0LT1G у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "2.8",
+                "typ": "3.0",
+                "max": "3.2",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V0LT1G Z13 2.8 3 3.2 95 2.1 2.7 600 3.3 3.9 50 10 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу (TJ)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна потужність розсіювання обмежена 250 мВт на платі FR-5.",
+              "Робоча температура переходу обмежена діапазоном від -65 до +150 °C.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [
+              {
+                "name": "manufacturer",
+                "value": "onsemi",
+                "quote": "onsemi and are trademarks of Semiconductor Components Industries, LLC dba onsemi",
+                "page": 7
+              }
+            ],
+            "missingFields": [
+              "Прямий струм",
+              "Зворотний струм"
+            ]
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 11.813,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон BZX84C3V0LT1G у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "2.8",
+                "typ": "3.0",
+                "max": "3.2",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V0LT1G Z13 2.8 3 3.2 95 2.1 2.7 600 3.3 3.9 50 10 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу (TJ)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна потужність розсіювання обмежена 250 мВт на платі FR-5.",
+              "Робоча температура переходу обмежена діапазоном від -65 до +150 °C.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [
+              {
+                "name": "manufacturer",
+                "value": "onsemi",
+                "quote": "onsemi and are trademarks of Semiconductor Components Industries, LLC dba onsemi",
+                "page": 7
+              }
+            ],
+            "missingFields": [
+              "Прямий струм",
+              "Зворотний струм"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A04",
+      "type": "typical",
+      "part": "BZX84C3V3LT1G",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 9.047,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, розрахований на потужність 250 мВт.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації",
+                "min": "3.1",
+                "typ": "3.3",
+                "max": "3.5",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V3LT1G Z14 3.1 3.3 3.5",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Потужність",
+                "min": "не знайдено",
+                "typ": "250",
+                "max": "не знайдено",
+                "unit": "mW",
+                "conditions": "on FR-4 or FR-5 Board",
+                "kind": "absolute_maximum",
+                "quote": "250 mW Rating on FR−4 or FR−5 Board",
+                "page": 1,
+                "templateField": "Потужність",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Прямий струм",
+                "min": "не знайдено",
+                "typ": "10",
+                "max": "не знайдено",
+                "unit": "mA",
+                "conditions": "VF = 0.90 V Max.",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Прямий струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "5",
+                "unit": "uA",
+                "conditions": "@ VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C3V3LT1G Z14 3.1 3.3 3.5 95 2.3 2.9 600 3.6 4.2 40 5 1",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "C",
+                "conditions": "none",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Stresses exceeding those listed in the Maximum Ratings table may damage the device."
+            ],
+            "identity": [],
+            "missingFields": []
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 7.14,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, розрахований на потужність 250 мВт.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації",
+                "min": "3.1",
+                "typ": "3.3",
+                "max": "3.5",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V3LT1G Z14 3.1 3.3 3.5",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Потужність",
+                "min": "не знайдено",
+                "typ": "250",
+                "max": "не знайдено",
+                "unit": "mW",
+                "conditions": "on FR-4 or FR-5 Board",
+                "kind": "absolute_maximum",
+                "quote": "250 mW Rating on FR−4 or FR−5 Board",
+                "page": 1,
+                "templateField": "Потужність",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Прямий струм",
+                "min": "не знайдено",
+                "typ": "10",
+                "max": "не знайдено",
+                "unit": "mA",
+                "conditions": "VF = 0.90 V Max.",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Прямий струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "5",
+                "unit": "uA",
+                "conditions": "@ VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C3V3LT1G Z14 3.1 3.3 3.5 95 2.3 2.9 600 3.6 4.2 40 5 1",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "C",
+                "conditions": "none",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Stresses exceeding those listed in the Maximum Ratings table may damage the device."
+            ],
+            "identity": [],
+            "missingFields": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "A05",
+      "type": "typical",
+      "part": "BZX84C3V6LT1G",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 5.985,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон BZX84C3V6LT1G у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "3.4",
+                "typ": "3.6",
+                "max": "3.8",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V6LT1G Z15 3.4 3.6 3.8 90 2.7 3.3 600 3.9 4.5 40 5 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку (IR)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "5",
+                "unit": "uA",
+                "conditions": "@ VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C3V6LT1G Z15 3.4 3.6 3.8 90 2.7 3.3 600 3.9 4.5 40 5 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу (TJ)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Робота при температурах за межами діапазону -65°C до +150°C може пошкодити пристрій.",
+              "Перевищення максимальної потужності розсіювання 250 мВт може призвести до виходу з ладу.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 6.859,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон BZX84C3V6LT1G у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "3.4",
+                "typ": "3.6",
+                "max": "3.8",
+                "unit": "V",
+                "conditions": "@ IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V6LT1G Z15 3.4 3.6 3.8 90 2.7 3.3 600 3.9 4.5 40 5 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку (IR)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "5",
+                "unit": "uA",
+                "conditions": "@ VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C3V6LT1G Z15 3.4 3.6 3.8 90 2.7 3.3 600 3.9 4.5 40 5 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу (TJ)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Робота при температурах за межами діапазону -65°C до +150°C може пошкодити пристрій.",
+              "Перевищення максимальної потужності розсіювання 250 мВт може призвести до виходу з ладу.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A06",
+      "type": "typical",
+      "part": "BZX84C3V9LT1G",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 6.375,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "3.7",
+                "typ": "3.9",
+                "max": "4.1",
+                "unit": "V",
+                "conditions": "IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V9LT1G Z16 3.7 3.9 4.1 90 2.9 3.5 600 4.1 4.7 30 3 1 −3.5 −2.5 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку (IR)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "3",
+                "unit": "uA",
+                "conditions": "VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C3V9LT1G Z16 3.7 3.9 4.1 90 2.9 3.5 600 4.1 4.7 30 3 1 −3.5 −2.5 450",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу (TJ)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Робота при температурах за межами діапазону -65°C до +150°C може пошкодити пристрій.",
+              "Перевищення максимальної потужності розсіювання може вплинути на надійність.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 5.281,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "3.7",
+                "typ": "3.9",
+                "max": "4.1",
+                "unit": "V",
+                "conditions": "IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C3V9LT1G Z16 3.7 3.9 4.1 90 2.9 3.5 600 4.1 4.7 30 3 1 −3.5 −2.5 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку (IR)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "3",
+                "unit": "uA",
+                "conditions": "VR = 1 V",
+                "kind": "operating",
+                "quote": "BZX84C3V9LT1G Z16 3.7 3.9 4.1 90 2.9 3.5 600 4.1 4.7 30 3 1 −3.5 −2.5 450",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу (TJ)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "150",
+                "unit": "°C",
+                "conditions": "Junction and Storage Temperature Range",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Робота при температурах за межами діапазону -65°C до +150°C може пошкодити пристрій.",
+              "Перевищення максимальної потужності розсіювання може вплинути на надійність.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A07",
+      "type": "boundary",
+      "part": "BZX84C75LT1G",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 10.438,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ3)",
+                "min": "70.3",
+                "typ": "75",
+                "max": "80.2",
+                "unit": "V",
+                "conditions": "@ IZT3 = 10 mA",
+                "kind": "operating",
+                "quote": "BZX84C75LT1G Y21 70 75 79 255 69.4 79 500 70.3 80.2 140 0.05 52.5 73.4 88.6 35",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Потужність розсіювання",
+                "min": "не знайдено",
+                "typ": "250",
+                "max": "не знайдено",
+                "unit": "mW",
+                "conditions": "on FR-5 or FR-5 Board",
+                "kind": "absolute_maximum",
+                "quote": "250 mW Rating on FR−4 or FR−5 Board",
+                "page": 1,
+                "templateField": "Потужність",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.05",
+                "unit": "uA",
+                "conditions": "@ VR = 52.5 V",
+                "kind": "operating",
+                "quote": "BZX84C75LT1G Y21 70 75 79 255 69.4 79 500 70.3 80.2 140 0.05 52.5 73.4 88.6 35",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "не знайдено",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна температура паяння 260°C протягом 10 секунд",
+              "Робота пристрою за межами максимальних значень може призвести до пошкодження"
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 7.0,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ3)",
+                "min": "70.3",
+                "typ": "75",
+                "max": "80.2",
+                "unit": "V",
+                "conditions": "@ IZT3 = 10 mA",
+                "kind": "operating",
+                "quote": "BZX84C75LT1G Y21 70 75 79 255 69.4 79 500 70.3 80.2 140 0.05 52.5 73.4 88.6 35",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Потужність розсіювання",
+                "min": "не знайдено",
+                "typ": "250",
+                "max": "не знайдено",
+                "unit": "mW",
+                "conditions": "on FR-5 or FR-5 Board",
+                "kind": "absolute_maximum",
+                "quote": "250 mW Rating on FR−4 or FR−5 Board",
+                "page": 1,
+                "templateField": "Потужність",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "@ IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Зворотний струм витоку",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.05",
+                "unit": "uA",
+                "conditions": "@ VR = 52.5 V",
+                "kind": "operating",
+                "quote": "BZX84C75LT1G Y21 70 75 79 255 69.4 79 500 70.3 80.2 140 0.05 52.5 73.4 88.6 35",
+                "page": 3,
+                "templateField": "Зворотний струм",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "не знайдено",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна температура паяння 260°C протягом 10 секунд",
+              "Робота пристрою за межами максимальних значень може призвести до пошкодження"
+            ],
+            "identity": [],
+            "missingFields": [
+              "Прямий струм"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A08",
+      "type": "boundary",
+      "part": "BZX84C2V4LT1",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "success",
+          "seconds": 6.5,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "2.2",
+                "typ": "2.4",
+                "max": "2.6",
+                "unit": "V",
+                "conditions": "IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C2V4LT1G Z11 2.2 2.4 2.6 100 1.7 2.1 600 2.6 3.2 50 50 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання (TJ, Tstg)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "немає",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна напруга при прямому струмі 10 мА становить 0.90 В.",
+              "Робоча температура обмежена діапазоном від -65 до +150 °C.",
+              "Потужність розсіювання обмежена 250 мВт на платі FR-5.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Зворотний струм",
+              "Прямий струм"
+            ]
+          }
+        },
+        {
+          "status": "success",
+          "seconds": 17.187,
+          "result": {
+            "type": "diode",
+            "summary": "Стабілітрон серії BZX84C у корпусі SOT-23, призначений для регулювання напруги.",
+            "parameters": [
+              {
+                "name": "Зворотна напруга стабілізації (VZ1)",
+                "min": "2.2",
+                "typ": "2.4",
+                "max": "2.6",
+                "unit": "V",
+                "conditions": "IZT1 = 5 mA",
+                "kind": "operating",
+                "quote": "BZX84C2V4LT1G Z11 2.2 2.4 2.6 100 1.7 2.1 600 2.6 3.2 50 50 1 −3.5 0 450",
+                "page": 3,
+                "templateField": "Зворотна напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Пряма напруга (VF)",
+                "min": "не знайдено",
+                "typ": "не знайдено",
+                "max": "0.90",
+                "unit": "V",
+                "conditions": "IF = 10 mA",
+                "kind": "operating",
+                "quote": "(Pinout: 1-Anode, 2-No Connection, 3-Cathode) (TA = 25°C unless otherwise noted, VF = 0.90 V Max. @ IF = 10 mA)",
+                "page": 3,
+                "templateField": "Пряма напруга",
+                "status": "unverified"
+              },
+              {
+                "name": "Температура переходу та зберігання (TJ, Tstg)",
+                "min": "-65",
+                "typ": "не знайдено",
+                "max": "+150",
+                "unit": "°C",
+                "conditions": "немає",
+                "kind": "absolute_maximum",
+                "quote": "Junction and Storage Temperature Range TJ, Tstg −65 to +150 °C",
+                "page": 2,
+                "templateField": "Температура",
+                "status": "unverified"
+              }
+            ],
+            "limitations": [
+              "Максимальна напруга при прямому струмі 10 мА становить 0.90 В.",
+              "Робоча температура обмежена діапазоном від -65 до +150 °C.",
+              "Потужність розсіювання обмежена 250 мВт на платі FR-5.",
+              "Параметр відхилено: цитату або сторінку не підтверджено текстом PDF."
+            ],
+            "identity": [],
+            "missingFields": [
+              "Зворотний струм",
+              "Прямий струм"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A09",
+      "type": "invalid",
+      "part": "NO-SUCH-PART-999",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "no-result",
+          "reason": "Exact article not present; model not called"
+        },
+        {
+          "status": "no-result",
+          "reason": "Exact article not present; model not called"
+        }
+      ]
+    },
+    {
+      "id": "A10",
+      "type": "invalid",
+      "part": "",
+      "baseline": {
+        "type": "diode",
+        "label": "Діод",
+        "method": "multinomial-naive-bayes-v1",
+        "unverified": true
+      },
+      "baselineParameters": 0,
+      "runs": [
+        {
+          "status": "no-result",
+          "reason": "Exact article not present; model not called"
+        },
+        {
+          "status": "no-result",
+          "reason": "Exact article not present; model not called"
+        }
+      ]
+    }
+  ]
+}

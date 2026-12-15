@@ -1,0 +1,48 @@
+\documentclass[14pt,a4paper]{extarticle}
+\pagestyle{empty}
+\usepackage{fontspec,polyglossia}
+\setmainlanguage{ukrainian}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}\newfontfamily\ukrainianfont{Times New Roman}}{\setmainfont{Libertinus Serif}\newfontfamily\ukrainianfont{Libertinus Serif}}
+\IfFontExistsTF{Courier New}{\setmonofont{Courier New}\newfontfamily\ukrainianfonttt{Courier New}}{\setmonofont{DejaVu Sans Mono}\newfontfamily\ukrainianfonttt{DejaVu Sans Mono}}
+\usepackage[top=20mm,bottom=20mm,left=25mm,right=15mm]{geometry}
+\usepackage{setspace,indentfirst,graphicx,float,caption,titlesec,array,tabularx}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\captionsetup{font=it,justification=centering}
+\titleformat{\section}{\normalfont\normalsize\bfseries\centering}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0.7\baselineskip}{0.3\baselineskip}
+\graphicspath{{images/}}
+\newcommand{\shot}[2]{\begin{minipage}[t]{0.47\textwidth}\centering\includegraphics[width=\linewidth,height=10.5cm,keepaspectratio]{#1}\caption{#2}\end{minipage}}
+\sloppy\begin{document}
+\begin{titlepage}\begin{center}Міністерство освіти і науки України\par Національний університет «Львівська політехніка»\par\vspace{0.5cm}\includegraphics[height=7cm]{logo.png}\par\vspace{0.7cm}Звіт до лабораторної роботи №6\par з дисципліни «Програмування мобільних додатків»\par Розвиток AI-функціональності мобільного застосунку\end{center}\begin{flushright}Виконав:\\студент групи АП-41\\Чижевський М. М.\\[0.7cm]Прийняв:\\доц. каф. ІКТ, докт. ф.\\Андрущак В. С.\end{flushright}\vfill\begin{center}Львів 2026\end{center}\end{titlepage}
+\section*{Мета роботи}
+Розширити створення картки даташита: замість визначення лише типу компонента отримувати параметри з умовами, цитатами та сторінками PDF.
+
+\section*{1. Що було і що я додав}
+Я обрав варіант А — розвиток наявної AI-функції. Початковий Naive Bayes визначав клас і знаходив текстові фрагменти, але не заповнював числові поля. Щоб карткою можна було користуватися, я додав обробку PDF через Gemini та перевірку отриманих даних. Вихідний стан зафіксовано комітом 57c932b.
+
+\section*{2. Як працює нова функція}
+Смартфон передає PDF або посилання й точний артикул на Python backend. Сервер перевіряє документ і наявність артикула, gemini.py викликає модель, а validate перевіряє сторінку, цитату, числа й порядок min/max. Результат повертається в Android і зберігається в SQLite. Підготовка PDF, виклик AI та перевірка відповіді розділені. Для прогону використано gemini-3.1-flash-lite, temperature=0; мережевий таймаут одного виклику — 45 с.
+
+\section*{3. Перевірка на прикладах}
+15 грудня я перевірив 10 входів одного сімейства стабілітронів: шість типових, два граничні та два некоректні. Кожен придатний вхід подавався двічі. Критерій: отримати хоча б один числовий параметр із підтвердженою цитатою; неправильний артикул не має спричиняти вигадані параметри. У таблиці наведено кількість полів і час двох відповідей.
+
+\begin{center}\small\begin{tabularx}{\textwidth}{|X|X|X|X|}\hline
+Вхід & До змін & Gemini: два запуски & Час / результат\\\hline
+BZX84C2V4LT1G & Клас «діод»; 0 параметрів & 3/3 параметрів & 11.281/5.312 с\\\hline
+BZX84C2V7LT1G & Клас «діод»; 0 параметрів & 4/4 параметрів & 3.656/10.891 с\\\hline
+BZX84C3V0LT1G & Клас «діод»; 0 параметрів & 3/3 параметрів & 8.75/11.813 с\\\hline
+BZX84C3V3LT1G & Клас «діод»; 0 параметрів & 6/6 параметрів & 9.047/7.14 с\\\hline
+BZX84C3V6LT1G & Клас «діод»; 0 параметрів & 4/4 параметрів & 5.985/6.859 с\\\hline
+BZX84C3V9LT1G & Клас «діод»; 0 параметрів & 4/4 параметрів & 6.375/5.281 с\\\hline
+BZX84C75LT1G & Клас «діод»; 0 параметрів & 5/5 параметрів & 10.438/7.0 с\\\hline
+BZX84C2V4LT1 & Клас «діод»; 0 параметрів & 3/3 параметрів & 6.5/17.187 с\\\hline
+NO-SUCH-PART-999 & Клас «діод»; 0 параметрів & Без результату; модель не викликалась & Відмова до AI\\\hline
+Порожній артикул & Не подається моделі & Без результату; модель не викликалась & Відмова до AI\\\hline\end{tabularx}\end{center}
+\section*{4. Регресія та обмеження}
+35 backend-тестів пройшли, Android debug APK зібрано й JVM-тести виконано успішно. Перевірені хибні цитати, неправильні сторінки, min/max, квота та повтор тимчасової помилки. Історичний журнал №4 зберіг два артикули й повторні запити, тому п’ять різних старих входів не приписував: перші п’ять рядків — відновлений регресійний набір. Старий класифікатор і нову обробку запускали на тих самих текстах.
+
+\section*{Висновок}
+Я перетворив класифікацію на заповнення картки з джерелами. Наявність цитати перевіряється автоматично, але правильність тлумачення таблиці потрібно звіряти вручну. Набір одного сімейства не доводить точність для всіх компонентів. Реалізацію й тести допомагав готувати coding agent; фактичні відповіді збережено в docs/lab6/evaluation.json.
+
+\begin{figure}[H]\centering\includegraphics[height=9cm]{s1_lab6.png}\caption{Картка з min/typ/max та умовами; знімок перевірки 13.12.2026}\end{figure}\end{document}

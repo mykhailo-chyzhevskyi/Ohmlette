@@ -1,0 +1,51 @@
+\documentclass[14pt,a4paper]{extarticle}
+\pagestyle{empty}
+\usepackage{fontspec,polyglossia}
+\setmainlanguage{ukrainian}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}\newfontfamily\ukrainianfont{Times New Roman}}{\setmainfont{Libertinus Serif}\newfontfamily\ukrainianfont{Libertinus Serif}}
+\IfFontExistsTF{Courier New}{\setmonofont{Courier New}\newfontfamily\ukrainianfonttt{Courier New}}{\setmonofont{DejaVu Sans Mono}\newfontfamily\ukrainianfonttt{DejaVu Sans Mono}}
+\usepackage[top=20mm,bottom=20mm,left=25mm,right=15mm]{geometry}
+\usepackage{setspace,indentfirst,graphicx,float,caption,titlesec,array,tabularx}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\captionsetup{font=it,justification=centering}
+\titleformat{\section}{\normalfont\normalsize\bfseries\centering}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0.7\baselineskip}{0.3\baselineskip}
+\graphicspath{{images/}}
+\newcommand{\shot}[2]{\begin{minipage}[t]{0.47\textwidth}\centering\includegraphics[width=\linewidth,height=10.5cm,keepaspectratio]{#1}\caption{#2}\end{minipage}}
+\sloppy\begin{document}
+\begin{titlepage}\begin{center}Міністерство освіти і науки України\par Національний університет «Львівська політехніка»\par\vspace{0.5cm}\includegraphics[height=7cm]{logo.png}\par\vspace{0.7cm}Звіт до лабораторної роботи №7\par з дисципліни «Програмування мобільних додатків»\par Підсумкова інтеграція, тестування та демонстрація мобільного AI застосунку\end{center}\begin{flushright}Виконав:\\студент групи АП-41\\Чижевський М. М.\\[0.7cm]Прийняв:\\доц. каф. ІКТ, докт. ф.\\Андрущак В. С.\end{flushright}\vfill\begin{center}Львів 2026\end{center}\end{titlepage}
+\section*{Мета роботи}
+Об’єднати основні функції Ohmlette, перевірити створення й збереження картки та підготувати встановлення і демонстрацію застосунку.
+
+\section*{1. Основний сценарій}
+Користувач обирає даташит, вводить артикул і запускає аналіз. Застосунок показує картку з параметрами та джерелами; далі можна відкрити PDF, виправити значення або зберегти позначку власної перевірки. Критерії: коректні дані доходять до картки, некоректний вхід не дає вигаданих полів, повтор не дублює активний запит, збережена картка відкривається офлайн.
+
+\section*{2. Що я інтегрував і виправив}
+Android відповідає за введення, стани екрана та SQLite; backend — за PDF, кеш і Gemini; перевірка цитат відокремлена від виклику моделі. Щоб завершити сценарій, я додав відновлення чернетки, блокування подвійного запуску, перевірку адреси перед збереженням і зрозумілі мережеві помилки. Щоб не губити правки, стан редактора картки зберігається при перебудові екрана. Платний ключ лишається в backend/.env і не вбудовується в APK.
+
+\section*{3. Результати перевірок}
+Автоматичні перевірки виконані 15.12.2026 для коду на базі 57c932b. Мобільні докази нижче взяті з попередніх зафіксованих прогонів Recovery API 37. Нову перевірку через керування ПК було зупинено, тому її не позначено пройденою. Тести з підміною AI перевіряють обробку збоїв, а успішні відповіді Gemini перевірені окремими живими викликами.
+
+\begin{center}\small\begin{tabularx}{\textwidth}{|X|X|X|}\hline
+ID & Перевірка & Фактично / доказ\\\hline
+FT-01 & Збірка APK та JVM-тести & PASS: lab67-android.log\\\hline
+FT-02 & Backend, контракти, цитати, кеш & PASS: 35 unittest, lab67-backend-tests.log\\\hline
+FT-03 & Реальний AI, 6 типових входів × 2 & Відповіді та час: evaluation.json\\\hline
+FT-04 & Два граничні входи × 2 & Відповіді: evaluation.json\\\hline
+FT-05 & Неіснуючий і порожній артикул & Модель не викликається\\\hline
+FT-06 & Збережені картки після перезапуску & Пройдено 13.12: DELIVERY\_VERIFICATION.md\\\hline
+FT-07 & Недоступний backend & Помилка видима, форма збережена; stage2\\\hline
+FT-08 & Повтор запиту та захист дублів & Автотести AnalysisGate; новий live UI не повторено\\\hline
+FT-09 & Картка та джерела PDF & Пройдено раніше: compact-card.png; новий прогін зупинено\\\hline
+FT-10 & Шрифт 200\% та навігація & Частково: final-pass; виправлення зібрані, повторний GUI потрібен\\\hline\end{tabularx}\end{center}
+\section*{4. Встановлення та демонстрація}
+Для запуску потрібні Android 8.0+, Python 3.11+, залежність pypdf і доступ до Gemini. Backend запускається командою python server.py --host 127.0.0.1 --port 8000. Для емулятора використовується 10.0.2.2:8000 або adb reverse і 127.0.0.1:8000. Ключ і модель задаються в локальному .env. APK — навчальна debug-збірка; інструкція запуску є в README.
+
+\section*{5. План захисту та межі результату}
+За 7–10 хвилин я покажу задачу й користувача, створення картки з реальним AI, відкриття джерела та історії, недоступний сервер і повтор після його запуску. Потім поясню архітектуру, таблицю прикладів і обмеження. Новий наскрізний мобільний успіх зі збоєм і відновленням ще потрібно повторити перед захистом. Це не замінюється автотестами. Публікація в Google Play та імпорт у справжній Altium тут не перевірялися.
+
+\section*{Висновок}
+Я підготував інтегровану збірку й докази автоматичних та живих AI-перевірок. Під час роботи виправив втрату чернеток, перевірку адреси та повідомлення про помилки. Для повного завершення приймання залишив явні відкриті GUI-перевірки, а не записав їх як успішні. Детальні дані й інструкції збережені в репозиторії.
+
+\begin{figure}[H]\centering\includegraphics[height=9cm]{s1_lab7.png}\caption{Контрольований збій backend; знімок попереднього прогону}\end{figure}\end{document}
