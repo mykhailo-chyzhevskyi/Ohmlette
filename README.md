@@ -1,40 +1,40 @@
 # Ohmlette
 
-Android-застосунок з інструментами електронного інженера: офлайн-калькулятори, робота з падами та картки PDF-даташитів.
+Android companion application for electronic engineers: offline engineering calculators, PCB pad/footprint workflows, and AI-assisted PDF datasheet cards.
 
-## Можливості
+## Features
 
-- Калькулятор виразів: `4k7`, `100n`, `1/(2*pi*10k*100n)`, функції та історія.
-- Інженерні одиниці, номінали R/C E6–E96, маркування й вкладені послідовні/паралельні мережі з допусками.
-- RC/RL-фільтри з графіками, заряд RC, RLC, RMS, PWM, NTC з імпортом таблиці, проводи/PCB та RF-розрахунки.
-- Ручні ряди падів, 2D-перегляд, редагування і підготовка Altium-експорту. Повний [перелік калькуляторів та їхніх меж](docs/CALCULATORS.md).
-- Картка за артикулом і PDF-файлом або HTTPS-посиланням: тип компонента, текстові фрагменти та сторінки джерела.
-- Перевірка доступності backend і повтор невдалої перевірки.
-- Автоматична SQLite-історія карток: список, деталі офлайн та видалення з підтвердженням.
+- **Expression Calculator:** Supports engineering notation (`4k7`, `100n`), expressions (`1/(2*pi*10k*100n)`), math functions, and calculation history.
+- **Units & Component Networks:** Engineering unit conversions, standard E6–E96 R/C preferred values, component markings, and nested series/parallel networks with tolerance analysis.
+- **Signal, Power & RF Tools:** RC/RL filters with frequency plots, RC charging, RLC resonance, RMS, PWM, NTC thermistors with lookup table import, wire/PCB trace sizing, and RF calculations.
+- **Pad & Footprint Tools:** Manual pad rows, 2D preview, editing, and Altium export preparation. See the full [list of calculators and their limits](docs/CALCULATORS.md).
+- **Datasheet Cards:** Build component cards from a part number and a local PDF file or HTTPS URL, extracting component type, source text excerpts, and page references.
+- **Backend Health Check:** Reachability verification and retry handling for failed checks.
+- **Offline SQLite History:** Automatic local storage of datasheet cards with list view, offline detail inspection, and confirmed deletion.
 
-Розрахунки та збережені картки працюють офлайн. Для нового AI-аналізу потрібні Python backend, інтернет і Gemini API-ключ у `backend/.env` (див. `.env.example`). PDF та текст передаються Google Gemini. Min/typ/max, умови й абсолютні максимуми показуються окремо; цитати можна відкрити у вбудованому PDF-переглядачі. Після першого відкриття PDF зберігається на телефоні.
+All calculators and saved datasheet cards work fully offline. Running a new AI-assisted datasheet analysis requires the Python backend, an internet connection, and a Gemini API key configured in `backend/.env` (see `.env.example`). PDFs and extracted text are sent to Google Gemini. Min/typ/max values, test conditions, and absolute maximum ratings are displayed separately; source citations can be opened directly in the built-in PDF viewer, and each PDF is cached locally on the device after its first view.
 
-Є шаблони діода, резистора, конденсатора й дроселя, кеш аналізу, примусовий повтор, власні виправлення параметрів та запитання до PDF із цитатами. Картка залишається неперевіреною, поки користувач не звірить її з джерелом. Збіг цитати не гарантує правильного прочитання таблиці AI. Режим `OHMLETTE_AI=naive-bayes` залишено як простий класифікатор без числових параметрів.
+Built-in templates cover diodes, resistors, capacitors, and inductors, alongside analysis caching, forced re-analysis, manual parameter overrides, and PDF Q&A with citations. Each card remains marked as unverified until the user cross-checks it against the source document — a matching text citation does not guarantee that the AI read a datasheet table accurately. The `OHMLETTE_AI=naive-bayes` mode is retained as a lightweight classifier without numerical parameter extraction.
 
-## Запуск Android
+## Running the Android App
 
-1. Відкрийте кореневу папку `Ohmlette` в Android Studio, дочекайтеся Gradle Sync.
-2. Оберіть конфігурацію `app` та емулятор або телефон з Android 8.0+.
-3. Натисніть Run.
+1. Open the root `Ohmlette` folder in Android Studio and wait for Gradle Sync to complete.
+2. Select the `app` run configuration and an emulator or physical device running Android 8.0+.
+3. Click **Run**.
 
-Стек: Kotlin, Jetpack Compose / Material 3, SQLite. AGP 9.2.1, Gradle 9.4.1, Compose compiler 2.3.10, compileSdk/targetSdk 37, minSdk 26. Потрібні SDK Platform 37 та Build Tools 36.0.0; JDK — вбудований в Android Studio. Шлях SDK задається в локальному `local.properties`.
+**Tech Stack:** Kotlin, Jetpack Compose / Material 3, SQLite (AGP `9.2.1`, Gradle `9.4.1`, Compose compiler `2.3.10`, `compileSdk`/`targetSdk` `37`, `minSdk` `26`). Requires Android SDK Platform 37 and Build Tools `36.0.0`, using the JDK bundled with Android Studio. The SDK path is configured in local `local.properties`.
 
-Збірка й тести з кореня проєкту:
+Build and run unit tests from the project root:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
 ```
 
-На macOS/Linux використовуйте `./gradlew`. На Windows, якщо JVM-тести не працюють через кирилицю в шляхах, задайте `GRADLE_USER_HOME` та `OHMLETTE_BUILD_DIR` як абсолютні шляхи без кирилиці й додайте `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`. Деталі — у [документації перевірок](docs/kb/TESTING.md).
+On macOS/Linux, use `./gradlew`. On Windows, if JVM tests fail due to non-ASCII (Cyrillic) characters in file paths, set `GRADLE_USER_HOME` and `OHMLETTE_BUILD_DIR` to absolute ASCII-only paths and add `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`. See the [testing documentation](docs/kb/TESTING.md) for details.
 
-## Запуск backend
+## Running the Backend
 
-Потрібен Python 3.11+. Команди з папки `backend`:
+Requires Python 3.11+. Run the following commands from the `backend` directory:
 
 ```powershell
 python -m venv .venv
@@ -42,32 +42,32 @@ python -m venv .venv
 .\.venv\Scripts\python.exe server.py --host 127.0.0.1 --port 8000
 ```
 
-Для емулятора вкажіть у розділі «Даташити» адресу `http://10.0.2.2:8000`. Альтернатива через Android SDK Platform-Tools:
+For an Android emulator, set the backend URL in the **Datasheets** tab to `http://10.0.2.2:8000`. Alternatively, forward the port via Android SDK Platform-Tools:
 
 ```powershell
 adb reverse tcp:8000 tcp:8000
 ```
 
-Після `adb reverse` адреса в застосунку — `http://127.0.0.1:8000`. Це також підходить для підключеного через USB телефона. Сервер має залишатися запущеним. HTTP дозволений у debug-збірці; backend без авторизації призначений для власного ПК та довіреної мережі.
+After running `adb reverse`, use `http://127.0.0.1:8000` in the app (this also works for a USB-connected physical device). Keep the server running while performing new analyses. Cleartext HTTP is permitted in debug builds; the unauthenticated backend is intended only for local development and trusted networks.
 
-## Структура та розробка
+## Project Structure & Development
 
-- `app/` — Android-клієнт: інтерфейс, розрахунки, HTTP-адаптери й локальна історія.
-- `app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/` — domain, data, presentation і ручний DI; real/fake repository обирається через `HealthComposition.factory(...)`.
-- `backend/` — HTTP API на Python, читання PDF, Gemini, перевірка цитат і кеш.
-- `app/src/main/java/ua/chyzhevskyi/ohmlette/calculations/` — математика за групами core/components/signals/sensors/pcb/rf без Android-залежностей.
-- `app/src/main/java/ua/chyzhevskyi/ohmlette/tools/` — каталог, режими й екрани калькуляторів.
-- `calculations/` — початкові папки плану; поки не окремі Gradle-модулі.
-- `docs/kb/` — актуальна документація реалізації.
+- `app/` — Android client: Jetpack Compose UI, calculation logic, HTTP adapters, and local SQLite history.
+- `app/src/main/java/ua/chyzhevskyi/ohmlette/datasheets/health/` — Domain, data, presentation, and manual DI; real/fake repositories are selected via `HealthComposition.factory(...)`.
+- `backend/` — Python HTTP API, PDF parsing, Gemini integration, citation verification, and caching.
+- `app/src/main/java/ua/chyzhevskyi/ohmlette/calculations/` — Pure Kotlin engineering math organized into `core`/`components`/`signals`/`sensors`/`pcb`/`rf` with zero Android dependencies.
+- `app/src/main/java/ua/chyzhevskyi/ohmlette/tools/` — Calculator catalog, modes, and screens.
+- `calculations/` — Initial planning directories; not yet separate Gradle modules.
+- `docs/kb/` — Up-to-date implementation documentation.
 
-Тести логіки health без HTTP та запущеного backend:
+Run health-check domain/controller tests without HTTP or a running backend:
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest --tests "*.HealthDomainTest" --tests "*.HealthControllerTest" --offline
 ```
 
-Тести backend із папки `backend`: `.\.venv\Scripts\python.exe -m unittest -v`.
+Run backend unit tests from the `backend` directory: `.\.venv\Scripts\python.exe -m unittest -v`.
 
-Перед змінами прочитайте [Knowledge Base](docs/kb/README.md) і [правила для агентів](AGENTS.md). Окремі розділи: [архітектура](docs/kb/ARCHITECTURE.md), [API](docs/kb/API.md), [AI-компонент](docs/kb/AI.md), [тестування](docs/kb/TESTING.md), [обмеження](docs/kb/KNOWN_LIMITATIONS.md). Секрети, `local.properties`, віртуальні середовища та результати збірки не додаються до Git.
+Before making changes, read the [Knowledge Base](docs/kb/README.md) and [agent guidelines](AGENTS.md). Individual sections: [architecture](docs/kb/ARCHITECTURE.md), [API](docs/kb/API.md), [AI component](docs/kb/AI.md), [testing](docs/kb/TESTING.md), and [known limitations](docs/kb/KNOWN_LIMITATIONS.md). Secrets, `local.properties`, virtual environments, and build outputs must not be committed to Git.
 
-Математичний парсер: [Keval 2.0.1](https://github.com/notKamui/Keval), MIT; ліцензія й походження артефакту — `third_party/keval/`. JAR входить у репозиторій для офлайн-збірки.
+Math expression parser: [Keval 2.0.1](https://github.com/notKamui/Keval) (MIT License); license and artifact provenance are stored in `third_party/keval/`. The JAR is included in the repository for offline builds.
